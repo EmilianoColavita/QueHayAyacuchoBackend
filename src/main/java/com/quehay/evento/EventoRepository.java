@@ -1,0 +1,42 @@
+package com.quehay.evento;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+
+import com.quehay.common.EstadoPublicacion;
+
+public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecificationExecutor<Evento> {
+
+	Optional<Evento> findBySlug(String slug);
+
+	boolean existsBySlug(String slug);
+
+	/** Listado con categoría y lugar en la misma consulta (evita N+1). */
+	@Override
+	@EntityGraph(attributePaths = { "categoria", "lugar" })
+	Page<Evento> findAll(Specification<Evento> spec, Pageable pageable);
+
+	@EntityGraph(attributePaths = { "categoria", "lugar", "organizador" })
+	Optional<Evento> findBySlugAndEstado(String slug, EstadoPublicacion estado);
+
+	/** Eventos de un lugar que todavía no terminaron, ordenados por fecha. */
+	@EntityGraph(attributePaths = { "categoria", "lugar" })
+	@Query("""
+			select e from Evento e
+			where e.lugar.id = :lugarId
+			  and e.estado = :estado
+			  and coalesce(e.fechaFin, e.fechaInicio) >= :ahora
+			order by e.fechaInicio asc, e.id asc
+			""")
+	List<Evento> findProximosPorLugar(Long lugarId, EstadoPublicacion estado, OffsetDateTime ahora,
+			Pageable pageable);
+}

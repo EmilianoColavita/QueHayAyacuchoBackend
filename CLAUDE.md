@@ -81,6 +81,15 @@ com.quehay
 - **Página**: `{ content: [], page, size, totalElements, totalPages }` (record propio, no serializar `Page` de Spring)
 - **Errores**: `ProblemDetail` (RFC 7807)
 
+### Detalles definidos en la etapa 3 (ya implementados)
+- `GET /eventos`: `desde`/`hasta` son días `yyyy-MM-dd` (hora de Ayacucho, ambos inclusive). Nunca devuelve eventos ya terminados (`coalesce(fechaFin, fechaInicio) >= ahora`); un evento de varios días aparece mientras dure. `destacado=true` **filtra** solo destacados vigentes (`destacado && (destacadoHasta null o futuro)`), `false` solo no destacados. `q` busca en título y descripción ignorando tildes y mayúsculas. `page` base 0, `size` 1–100 (default 20).
+- `lugar` y `organizador` del evento pueden ser `null`. `EventoDetalle.lugar` incluye además `googleMapsUrl`.
+- `GET /lugares` → `LugarResumen[]` `{ id, slug, nombre, direccion, latitud, longitud, imagenUrl, googleMapsUrl }`, solo lugares con al menos un evento PUBLICADO, por nombre. `GET /lugares/{slug}` → `LugarResumen` + `{ descripcion, instagram, proximosEventos: EventoResumen[] (máx. 20) }`.
+- `GET /categorias` → `{ id, slug, nombre, icono }[]` en orden del seed. `icono` = nombre de ícono de lucide.
+- `GET /noticias` (default size 10) → Página de `{ id, slug, titulo, resumen, imagenUrl, publicadaEn }`, solo PUBLICADO con `publicadaEn <= ahora`, más nuevas primero. Detalle agrega `contenido`.
+- Errores de validación: ProblemDetail con propiedad extra `errores: { campo: mensaje }`.
+- Lugares desde Google Maps: `lugar.google_place_id` (único) + `google_maps_url`. La propuesta (etapa 4) recibirá los datos del Place elegido en el front; se reutiliza el lugar si ya existe ese place id.
+
 ## Convenciones
 
 - Slugs generados automáticamente desde el título (sin tildes, minúsculas, guiones), únicos: si existe se agrega sufijo `-2`, `-3`, …
