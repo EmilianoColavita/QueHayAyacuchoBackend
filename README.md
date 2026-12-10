@@ -186,10 +186,7 @@ que-hay-ayacucho/
 ├── docker-compose.yml        Postgres de desarrollo (puerto 5433)
 ├── .env.example              Variables de la raíz y del backend
 ├── docs/
-│   ├── mockup-home.png           Mockup de referencia de la home
-│   ├── prompt-frontend-api.md    CONTRATO DE LA API (fuente de verdad)
-│   ├── PREGUNTAS-BACKEND.md      Dudas del front sobre el contrato
-│   └── respuestas-backend.md     Respuestas del backend
+│   └── mockup-home.png           Mockup de referencia de la home
 │
 ├── backend/                  Spring Boot: organizado por funcionalidad, no por capa
 │   ├── CLAUDE.md                 Contexto técnico del backend
@@ -221,7 +218,7 @@ que-hay-ayacucho/
 
 ## Contrato de la API
 
-La **fuente de verdad** es [`docs/prompt-frontend-api.md`](docs/prompt-frontend-api.md), con los tipos TypeScript, ejemplos y errores. Resumen (base `/api/v1`):
+La **fuente de verdad** es la documentación OpenAPI del backend: **Swagger UI** en <http://localhost:8080/swagger-ui.html> y JSON en <http://localhost:8080/v3/api-docs>, con el backend levantado. En el frontend, los tipos TypeScript del contrato están en `frontend/lib/api/types.ts`. Resumen (base `/api/v1`):
 
 | Método | Endpoint | Devuelve |
 | --- | --- | --- |
@@ -252,7 +249,7 @@ Reglas importantes:
 - El **dominio va en español** (`evento`, `lugar`, `fechaInicio`), sin tildes en los identificadores. El código de infraestructura puede ir en inglés.
 - Los mensajes al usuario y los errores, en **español rioplatense**.
 - **Slugs** autogenerados a partir del título (minúsculas, sin tildes, guiones y sufijo `-2`, `-3`, … si se repite).
-- **El contrato de la API no se cambia sin acordarlo.** Si al frontend le falta un dato, se anota en `docs/PREGUNTAS-BACKEND.md` en vez de inventar campos.
+- **El contrato de la API no se cambia sin acordarlo.** Si al frontend le falta un dato, se acuerda con quien trabaja en el backend en vez de inventar campos.
 
 ### Frontend
 
@@ -331,7 +328,7 @@ Reglas importantes:
    - **frontend:** `npm run lint` y `npm run build`, sin errores
    - **backend:** `.\mvnw.cmd test`, en verde
 4. Trabajamos **por etapas chicas**: una funcionalidad por PR, con una descripción breve de qué cambia y cómo probarlo.
-5. Si tocás el contrato de la API, actualizá `docs/prompt-frontend-api.md` y avisá a quien esté en la otra parte.
+5. Si tocás el contrato de la API, mantené al día la documentación de Swagger y `frontend/lib/api/types.ts`, y avisá a quien esté trabajando en la otra parte.
 
 ---
 
