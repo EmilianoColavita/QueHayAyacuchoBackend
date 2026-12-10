@@ -1,0 +1,102 @@
+# Que hay Ayacucho — Backend
+
+Web cultural de Ayacucho (provincia de Buenos Aires, Argentina). Centraliza qué hay para hacer en la ciudad: eventos, shows, ferias, teatro, deportes, actividades infantiles, gastronomía y noticias culturales. Objetivo: que cualquier vecino entre (mayormente desde el celular) y sepa qué hay hoy, este finde o este mes.
+
+- El contenido lo carga un admin, y también cualquier persona/organizador desde el formulario público "Publicá tu evento". Lo que llega por el formulario queda **PENDIENTE** hasta que un admin lo aprueba.
+- **A futuro (NO implementar todavía, pero el modelo debe soportarlo):**
+  1. Ingesta automática desde posts de Instagram de cuentas locales (Graph API + LLM que extrae datos) → cola de moderación (`origen = INSTAGRAM`, `origenRef` = id del post).
+  2. Eventos destacados pagos (`destacado`, `destacadoHasta`).
+  3. Resumen semanal por WhatsApp/newsletter.
+
+## Monorepo
+
+```
+que-hay-ayacucho/
+├── backend/            ← este proyecto (Spring Boot)
+├── frontend/           (Next.js, se trabaja en otra sesión)
+├── docs/
+└── docker-compose.yml  (raíz: Postgres + backend + frontend)
+```
+
+## Stack
+
+- Java 21, Spring Boot 4.x, Maven (usar `mvnw` / `mvnw.cmd`)
+- Spring Web MVC, Spring Data JPA, Validation, Spring Security con JWT (por ahora solo rol ADMIN)
+- PostgreSQL + **Flyway para TODAS las migraciones** (`ddl-auto=validate`, nunca `update`)
+- springdoc-openapi (Swagger UI)
+- Lombok permitido. **DTOs como `record`. Nunca exponer entidades en los controllers.**
+- Perfiles `dev` y `prod`. Todo lo sensible por variables de entorno.
+- Zona horaria del dominio: `America/Argentina/Buenos_Aires`. Fechas en la API en ISO-8601 **con offset** (`OffsetDateTime`); en la base `timestamptz`.
+- Tests: JUnit 5, unitarios en services, al menos un test de integración por controller público con Testcontainers (Postgres).
+- Deploy: VPS con Dokploy, Dockerfile multi-stage.
+- Desarrollo en Windows (Postgres de dev vía docker-compose en el puerto **5433** del host).
+
+## Estructura: por funcionalidad, no por capa
+
+```
+com.quehay
+├── evento/        entidad, repository, service, controller, dto/, mapper
+├── lugar/
+├── categoria/
+├── noticia/
+├── organizador/
+├── moderacion/    cola de pendientes, aprobar/rechazar
+├── media/         subida de imágenes detrás de StorageService (impl. inicial: disco local / volumen Docker; después S3/R2)
+├── auth/
+└── common/        errores globales con ProblemDetail, paginación, CORS, slugs, etc.
+```
+
+## Modelo de datos
+
+- **Evento**: id, titulo, slug (único), descripcion, fechaInicio, fechaFin (nullable), precio (BigDecimal nullable), gratis (bool), linkEntradas, imagenUrl, estado (`PENDIENTE | PUBLICADO | RECHAZADO`), destacado (bool), destacadoHasta (nullable), origen (`ADMIN | FORMULARIO | INSTAGRAM`), origenRef (nullable), contactoEmail (no público), creadoEn, actualizadoEn. ManyToOne lugar, ManyToOne categoria, ManyToOne organizador (nullable).
+- **Lugar**: id, nombre, slug, descripcion, direccion, latitud, longitud, imagenUrl, instagram.
+- **Categoria**: id, nombre, slug, icono. Seed (todas las envs): Música, Teatro, Ferias, Deportes, Infantil, Gastronomía.
+- **Noticia**: id, titulo, slug, resumen, contenido, imagenUrl, publicadaEn, estado.
+- **Organizador**: id, nombre, email, telefono, instagram.
+- **Usuario**: id, email, passwordHash, rol (`ADMIN`).
+
+## Contrato de API — base `/api/v1`
+
+> El frontend se construye contra esto. **No cambiarlo sin avisar al usuario.**
+
+### Públicos
+- `GET /eventos?desde=&hasta=&categoria={slug}&gratis=&destacado=&q=&page=&size=` → Página de `EventoResumen` (solo PUBLICADO, orden `fechaInicio` asc; destacados primero si `destacado=true`)
+- `GET /eventos/{slug}` → `EventoDetalle`
+- `POST /eventos/propuestas` (multipart: datos + imagen) → crea con estado PENDIENTE y origen FORMULARIO
+- `GET /lugares`, `GET /lugares/{slug}` (el detalle incluye próximos eventos)
+- `GET /categorias`
+- `GET /noticias?page=&size=`, `GET /noticias/{slug}`
+
+### Auth
+- `POST /auth/login` → `{ token }`
+
+### Admin (rol ADMIN)
+- `GET /admin/eventos?estado=` · `POST /admin/eventos` · `PUT /admin/eventos/{id}` · `PATCH /admin/eventos/{id}/estado` · `PATCH /admin/eventos/{id}/destacado` · `DELETE /admin/eventos/{id}`
+- CRUD equivalente para `/admin/lugares`, `/admin/noticias`, `/admin/categorias`
+- `POST /admin/media` → `{ url }`
+
+### Formas
+- **EventoResumen**: `{ id, slug, titulo, fechaInicio, fechaFin, precio, gratis, imagenUrl, destacado, categoria: {slug, nombre, icono}, lugar: {slug, nombre} }`
+- **EventoDetalle**: EventoResumen + `{ descripcion, linkEntradas, lugar: {slug, nombre, direccion, latitud, longitud}, organizador: {nombre, instagram} }`
+- **Página**: `{ content: [], page, size, totalElements, totalPages }` (record propio, no serializar `Page` de Spring)
+- **Errores**: `ProblemDetail` (RFC 7807)
+
+## Convenciones
+
+- Slugs generados automáticamente desde el título (sin tildes, minúsculas, guiones), únicos: si existe se agrega sufijo `-2`, `-3`, …
+- Validaciones con Bean Validation; **mensajes de error en español**.
+- CORS habilitado para `http://localhost:3000` en dev (orígenes configurables por env en prod).
+- Datos de prueba **solo en perfil dev**: ~12 eventos entre hoy y las próximas 4 semanas, 4 lugares (Teatro Español, Bar La Estación, Centro Cultural Municipal, Plaza San Martín) y 3 noticias.
+- Código, entidades y endpoints en español (dominio), sin tildes en identificadores.
+
+## Forma de trabajo
+
+El usuario prefiere ir **paso a paso**: implementar UNA etapa por vez, explicar brevemente qué se hizo y cómo probarlo, y esperar confirmación antes de seguir.
+
+Etapas:
+1. Proyecto, docker-compose de la raíz con Postgres, perfiles y Flyway.
+2. Entidades + migraciones + seed de dev.
+3. Endpoints públicos de lectura + Swagger + tests.
+4. Formulario de propuestas + subida de imágenes.
+5. Auth JWT + endpoints admin + moderación.
+6. Dockerfile para producción.

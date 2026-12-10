@@ -1,0 +1,21 @@
+# Perfil prod: todo lo sensible viene por variables de entorno (sin defaults).
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  flyway:
+    clean-disabled: true
+
+server:
+  forward-headers-strategy: framework
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: INFO
+    com.quehay: INFO
