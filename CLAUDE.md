@@ -90,6 +90,16 @@ com.quehay
 - Errores de validación: ProblemDetail con propiedad extra `errores: { campo: mensaje }`.
 - Lugares desde Google Maps: `lugar.google_place_id` (único) + `google_maps_url`. La propuesta (etapa 4) recibirá los datos del Place elegido en el front; se reutiliza el lugar si ya existe ese place id.
 
+### Ajustes pedidos por el frontend (V4, ya implementados)
+- **Regla de días**: un evento de hasta 24 h pertenece solo al día de `fechaInicio` (la peña de 21 a 01 es del jueves). Uno de más de 24 h (columna generada `multi_dia`) aparece en todos los días que abarca.
+- **`horaAConfirmar`** (bool) en `EventoResumen` y `EventoDetalle`. Al crear o editar con hora a confirmar, guardar `fechaInicio` = 00:00 y `fechaFin` = 23:59 de ese día (si no, el evento "termina" a las 00:00 y desaparece). Implementarlo en el alta (etapas 4 y 5).
+- **`cantidadProximosEventos`** en `LugarResumen` y `LugarDetalle`.
+- **`GET /sitemap`** → `{ eventos, lugares, noticias }`, cada uno `[{ slug, actualizadoEn }]`. Eventos incluye los pasados. `lugar` y `noticia` tienen `actualizado_en`.
+- `GET /eventos/{slug}` de un evento pasado responde 200 (SEO). El front muestra "ya pasó".
+- **Instagram**: siempre se guarda y devuelve el usuario solo, sin `@` ni URL. Al escribir (etapas 4 y 5) normalizar `@usuario` o `https://instagram.com/usuario/` a `usuario`.
+- **Imágenes**: `imagenUrl` siempre es una URL absoluta. Medida recomendada 1200×630 (1.91:1); JPG, PNG o WebP, hasta 5MB.
+- El front llama a la API solo desde el servidor de Next (`API_URL`). Si las propuestas pasan por el servidor de Next, este debe reenviar la IP real del cliente en `X-Forwarded-For` (para el límite por IP).
+
 ## Convenciones
 
 - Slugs generados automáticamente desde el título (sin tildes, minúsculas, guiones), únicos: si existe se agrega sufijo `-2`, `-3`, …

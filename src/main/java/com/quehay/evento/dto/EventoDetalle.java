@@ -14,6 +14,7 @@ public record EventoDetalle(
 		String titulo,
 		OffsetDateTime fechaInicio,
 		OffsetDateTime fechaFin,
+		boolean horaAConfirmar,
 		BigDecimal precio,
 		boolean gratis,
 		String imagenUrl,

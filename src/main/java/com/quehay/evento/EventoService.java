@@ -3,6 +3,8 @@ package com.quehay.evento;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -38,17 +40,12 @@ public class EventoService {
 		}
 		OffsetDateTime ahora = OffsetDateTime.now(clock);
 
-		OffsetDateTime desde = ahora;
-		if (filtro.desde() != null) {
-			OffsetDateTime inicioDelDia = filtro.desde().atStartOfDay(Fechas.ZONA).toOffsetDateTime();
-			if (inicioDelDia.isAfter(ahora)) {
-				desde = inicioDelDia;
-			}
-		}
-		OffsetDateTime hasta = filtro.hasta() == null ? null
+		OffsetDateTime inicioRango = filtro.desde() == null ? null
+				: filtro.desde().atStartOfDay(Fechas.ZONA).toOffsetDateTime();
+		OffsetDateTime finRango = filtro.hasta() == null ? null
 				: filtro.hasta().plusDays(1).atStartOfDay(Fechas.ZONA).toOffsetDateTime();
 
-		var pagina = eventos.findAll(EventoSpecifications.publicos(filtro, desde, hasta, ahora),
+		var pagina = eventos.findAll(EventoSpecifications.publicos(filtro, inicioRango, finRango, ahora),
 				PageRequest.of(page, size, ORDEN_PUBLICO));
 		return PaginaResponse.de(pagina, e -> EventoMapper.aResumen(e, ahora));
 	}
@@ -57,6 +54,13 @@ public class EventoService {
 		return eventos.findBySlugAndEstado(slug, EstadoPublicacion.PUBLICADO)
 				.map(e -> EventoMapper.aDetalle(e, OffsetDateTime.now(clock)))
 				.orElseThrow(() -> new RecursoNoEncontradoException("No existe el evento '" + slug + "'"));
+	}
+
+	/** Cantidad de eventos publicados que no terminaron, por id de lugar. */
+	public Map<Long, Long> conteoProximosPorLugar() {
+		return eventos.contarProximosPorLugar(EstadoPublicacion.PUBLICADO, OffsetDateTime.now(clock)).stream()
+				.collect(Collectors.toMap(EventoRepository.ConteoPorLugar::getLugarId,
+						EventoRepository.ConteoPorLugar::getCantidad));
 	}
 
 	/** Próximos eventos publicados de un lugar (para el detalle del lugar). */

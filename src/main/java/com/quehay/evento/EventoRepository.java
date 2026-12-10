@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 
 import com.quehay.common.EstadoPublicacion;
+import com.quehay.common.SlugActualizado;
 
 public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecificationExecutor<Evento> {
 
@@ -39,4 +40,27 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
 			""")
 	List<Evento> findProximosPorLugar(Long lugarId, EstadoPublicacion estado, OffsetDateTime ahora,
 			Pageable pageable);
+
+	@Query("""
+			select e.lugar.id as lugarId, count(e) as cantidad from Evento e
+			where e.lugar is not null
+			  and e.estado = :estado
+			  and coalesce(e.fechaFin, e.fechaInicio) >= :ahora
+			group by e.lugar.id
+			""")
+	List<ConteoPorLugar> contarProximosPorLugar(EstadoPublicacion estado, OffsetDateTime ahora);
+
+	/** Slug + última modificación de los eventos publicados (incluye pasados), para el sitemap. */
+	@Query("""
+			select e.slug as slug, e.actualizadoEn as actualizadoEn from Evento e
+			where e.estado = :estado
+			order by e.actualizadoEn desc
+			""")
+	List<SlugActualizado> findParaSitemap(EstadoPublicacion estado);
+
+	interface ConteoPorLugar {
+		Long getLugarId();
+
+		Long getCantidad();
+	}
 }

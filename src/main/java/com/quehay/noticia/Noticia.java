@@ -4,6 +4,8 @@ import java.time.OffsetDateTime;
 
 import com.quehay.common.EstadoPublicacion;
 
+import org.hibernate.annotations.UpdateTimestamp;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -49,6 +51,10 @@ public class Noticia {
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
 	private EstadoPublicacion estado = EstadoPublicacion.PENDIENTE;
+
+	@UpdateTimestamp
+	@Column(name = "actualizado_en", nullable = false)
+	private OffsetDateTime actualizadoEn;
 
 	public Noticia(String titulo, String slug) {
 		this.titulo = titulo;

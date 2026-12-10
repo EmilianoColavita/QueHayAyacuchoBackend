@@ -12,6 +12,7 @@ public record EventoResumen(
 		String titulo,
 		OffsetDateTime fechaInicio,
 		OffsetDateTime fechaFin,
+		boolean horaAConfirmar,
 		BigDecimal precio,
 		boolean gratis,
 		String imagenUrl,

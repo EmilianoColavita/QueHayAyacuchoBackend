@@ -26,22 +26,32 @@ final class EventoSpecifications {
 	}
 
 	/**
-	 * Solo PUBLICADO y que no hayan terminado. Un evento entra en el rango [desde, hasta)
-	 * si se superpone con él (sirve para eventos de varios días).
+	 * Solo PUBLICADO y que no hayan terminado.
+	 * <p>
+	 * Rango de días [inicioRango, finRango): un evento de hasta 24 h pertenece solo al día en que
+	 * empieza (una peña de 21:00 a 01:00 es "del jueves"). Uno de más de 24 h ({@code multiDia})
+	 * aparece en todos los días que abarca.
 	 *
-	 * @param desde inicio del rango (nunca antes de "ahora")
-	 * @param hasta fin exclusivo del rango, o null
+	 * @param inicioRango 00:00 del día "desde", o null
+	 * @param finRango    00:00 del día siguiente a "hasta" (exclusivo), o null
 	 */
-	static Specification<Evento> publicos(FiltroEventos filtro, OffsetDateTime desde, OffsetDateTime hasta,
-			OffsetDateTime ahora) {
+	static Specification<Evento> publicos(FiltroEventos filtro, OffsetDateTime inicioRango,
+			OffsetDateTime finRango, OffsetDateTime ahora) {
 		return (root, query, cb) -> {
 			List<Predicate> condiciones = new ArrayList<>();
 			condiciones.add(cb.equal(root.get("estado"), EstadoPublicacion.PUBLICADO));
 
-			Expression<OffsetDateTime> termina = cb.coalesce(root.get("fechaFin"), root.get("fechaInicio"));
-			condiciones.add(cb.greaterThanOrEqualTo(termina, desde));
-			if (hasta != null) {
-				condiciones.add(cb.lessThan(root.get("fechaInicio"), hasta));
+			Expression<OffsetDateTime> inicio = root.get("fechaInicio");
+			Expression<OffsetDateTime> termina = cb.coalesce(root.get("fechaFin"), inicio);
+			condiciones.add(cb.greaterThanOrEqualTo(termina, ahora));
+			if (inicioRango != null) {
+				Predicate multiDia = cb.isTrue(root.get("multiDia"));
+				condiciones.add(cb.or(
+						cb.and(multiDia, cb.greaterThanOrEqualTo(termina, inicioRango)),
+						cb.and(cb.not(multiDia), cb.greaterThanOrEqualTo(inicio, inicioRango))));
+			}
+			if (finRango != null) {
+				condiciones.add(cb.lessThan(inicio, finRango));
 			}
 			if (filtro.categoria() != null && !filtro.categoria().isBlank()) {
 				condiciones.add(cb.equal(root.get("categoria").get("slug"), filtro.categoria().trim()));

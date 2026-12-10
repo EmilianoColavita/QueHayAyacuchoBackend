@@ -1,5 +1,9 @@
 package com.quehay.lugar;
 
+import java.time.OffsetDateTime;
+
+import org.hibernate.annotations.UpdateTimestamp;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -50,6 +54,10 @@ public class Lugar {
 	/** Link para abrir el lugar en Google Maps. */
 	@Column(name = "google_maps_url", length = 500)
 	private String googleMapsUrl;
+
+	@UpdateTimestamp
+	@Column(name = "actualizado_en", nullable = false)
+	private OffsetDateTime actualizadoEn;
 
 	public Lugar(String nombre, String slug) {
 		this.nombre = nombre;

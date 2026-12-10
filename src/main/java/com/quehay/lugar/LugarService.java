@@ -1,6 +1,7 @@
 package com.quehay.lugar;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,14 +27,18 @@ public class LugarService {
 	private final EventoService eventoService;
 
 	public List<LugarResumen> listarPublicos() {
-		return lugares.findConEventos(EstadoPublicacion.PUBLICADO).stream().map(LugarResumen::de).toList();
+		Map<Long, Long> conteo = eventoService.conteoProximosPorLugar();
+		return lugares.findConEventos(EstadoPublicacion.PUBLICADO).stream()
+				.map(l -> LugarResumen.de(l, conteo.getOrDefault(l.getId(), 0L)))
+				.toList();
 	}
 
 	public LugarDetalle obtenerPublico(String slug) {
 		Lugar l = lugares.findBySlugConEventos(slug, EstadoPublicacion.PUBLICADO)
 				.orElseThrow(() -> new RecursoNoEncontradoException("No existe el lugar '" + slug + "'"));
+		long cantidad = eventoService.conteoProximosPorLugar().getOrDefault(l.getId(), 0L);
 		return new LugarDetalle(l.getId(), l.getSlug(), l.getNombre(), l.getDescripcion(), l.getDireccion(),
 				l.getLatitud(), l.getLongitud(), l.getImagenUrl(), l.getInstagram(), l.getGoogleMapsUrl(),
-				eventoService.proximosDeLugar(l.getId()));
+				cantidad, eventoService.proximosDeLugar(l.getId()));
 	}
 }

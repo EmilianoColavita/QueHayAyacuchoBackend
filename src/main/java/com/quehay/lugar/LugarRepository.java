@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import com.quehay.common.EstadoPublicacion;
+import com.quehay.common.SlugActualizado;
 
 public interface LugarRepository extends JpaRepository<Lugar, Long> {
 
@@ -25,6 +26,13 @@ public interface LugarRepository extends JpaRepository<Lugar, Long> {
 			order by l.nombre asc
 			""")
 	List<Lugar> findConEventos(EstadoPublicacion estado);
+
+	@Query("""
+			select l.slug as slug, l.actualizadoEn as actualizadoEn from Lugar l
+			where exists (select 1 from Evento e where e.lugar = l and e.estado = :estado)
+			order by l.actualizadoEn desc
+			""")
+	List<SlugActualizado> findParaSitemap(EstadoPublicacion estado);
 
 	@Query("""
 			select l from Lugar l

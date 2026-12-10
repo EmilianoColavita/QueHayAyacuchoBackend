@@ -6,5 +6,5 @@ import com.quehay.evento.dto.EventoResumen;
 
 public record LugarDetalle(Long id, String slug, String nombre, String descripcion, String direccion,
 		Double latitud, Double longitud, String imagenUrl, String instagram, String googleMapsUrl,
-		List<EventoResumen> proximosEventos) {
+		long cantidadProximosEventos, List<EventoResumen> proximosEventos) {
 }

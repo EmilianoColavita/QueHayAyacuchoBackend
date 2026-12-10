@@ -118,3 +118,10 @@ FROM (VALUES
      'Este mes se realiza una nueva edición del festival gastronómico en la Plaza San Martín.',
      interval '-7 days')
 ) AS n(titulo, slug, resumen, contenido, cuando);
+
+-- Ejemplo de evento con hora a confirmar (día completo)
+UPDATE evento
+SET hora_a_confirmar = TRUE,
+    fecha_inicio = (SELECT h FROM _hoy) + interval '22 days',
+    fecha_fin    = (SELECT h FROM _hoy) + interval '22 days 23 hours 59 minutes'
+WHERE slug = 'torneo-de-futbol-infantil';

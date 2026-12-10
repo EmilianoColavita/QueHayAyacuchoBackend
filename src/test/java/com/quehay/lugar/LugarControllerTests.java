@@ -19,6 +19,8 @@ class LugarControllerTests extends IntegracionTest {
 		var soloPendiente = lugar("Lugar de propuesta rechazada");
 		lugar("Lugar sin eventos");
 		publicado("Obra", dia(1, 21), "teatro", teatro);
+		publicado("Obra 2", dia(4, 21), "teatro", teatro);
+		publicado("Obra vieja", dia(-4, 21), "teatro", teatro);
 		publicado("Recital", dia(2, 21), "musica", bar);
 		evento("Propuesta", dia(3, 21), "musica", soloPendiente, EstadoPublicacion.PENDIENTE);
 
@@ -26,7 +28,9 @@ class LugarControllerTests extends IntegracionTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[*].nombre", contains("Bar La Estación", "Teatro Español")))
 				.andExpect(jsonPath("$[0].slug").value("bar-la-estacion"))
-				.andExpect(jsonPath("$[0].googleMapsUrl").value("https://maps.google.com/?q=bar-la-estacion"));
+				.andExpect(jsonPath("$[0].googleMapsUrl").value("https://maps.google.com/?q=bar-la-estacion"))
+				.andExpect(jsonPath("$[0].cantidadProximosEventos").value(1))
+				.andExpect(jsonPath("$[1].cantidadProximosEventos").value(2));
 	}
 
 	@Test
@@ -41,6 +45,7 @@ class LugarControllerTests extends IntegracionTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.nombre").value("Teatro Español"))
 				.andExpect(jsonPath("$.direccion").value("Calle Falsa 123, Ayacucho"))
+				.andExpect(jsonPath("$.cantidadProximosEventos").value(2))
 				.andExpect(jsonPath("$.proximosEventos[*].titulo", contains("Primera obra", "Segunda obra")))
 				.andExpect(jsonPath("$.proximosEventos[0].lugar.slug").value("teatro-espanol"));
 	}

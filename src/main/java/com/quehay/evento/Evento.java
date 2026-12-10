@@ -53,6 +53,15 @@ public class Evento {
 	@Column(name = "fecha_fin")
 	private OffsetDateTime fechaFin;
 
+	/** Se conoce el día pero no la hora: fechaInicio 00:00 y fechaFin 23:59 de ese día. */
+	@Column(name = "hora_a_confirmar", nullable = false)
+	private boolean horaAConfirmar;
+
+	/** Columna generada por Postgres: dura más de 24 h. Solo lectura. */
+	@Setter(AccessLevel.NONE)
+	@Column(name = "multi_dia", insertable = false, updatable = false)
+	private Boolean multiDia;
+
 	@Column(precision = 12, scale = 2)
 	private BigDecimal precio;
 

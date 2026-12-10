@@ -70,6 +70,36 @@ class EventoControllerTests extends IntegracionTest {
 	}
 
 	@Test
+	void unEventoCortoQuePasaLaMedianocheCuentaSoloPorSuDiaDeInicio() throws Exception {
+		var pena = publicado("Pena del jueves", dia(1, 21), "musica", null);
+		pena.setFechaFin(dia(2, 1));
+		var feria = publicado("Feria de tres dias", dia(1, 10), "ferias", null);
+		feria.setFechaFin(dia(3, 20));
+		LocalDate hoy = LocalDate.now(Fechas.ZONA);
+
+		mvc.perform(get("/api/v1/eventos")
+						.param("desde", hoy.plusDays(1).toString()).param("hasta", hoy.plusDays(1).toString()))
+				.andExpect(jsonPath("$.content[*].titulo", contains("Feria de tres dias", "Pena del jueves")));
+		mvc.perform(get("/api/v1/eventos")
+						.param("desde", hoy.plusDays(2).toString()).param("hasta", hoy.plusDays(2).toString()))
+				.andExpect(jsonPath("$.content[*].titulo", contains("Feria de tres dias")));
+		mvc.perform(get("/api/v1/eventos").param("desde", hoy.plusDays(2).toString()))
+				.andExpect(jsonPath("$.content[*].titulo", contains("Feria de tres dias")));
+	}
+
+	@Test
+	void informaSiLaHoraEstaAConfirmar() throws Exception {
+		var torneo = publicado("Torneo", dia(4, 0), "deportes", null);
+		torneo.setHoraAConfirmar(true);
+		torneo.setFechaFin(dia(4, 0).plusHours(23).plusMinutes(59));
+		publicado("Con hora", dia(5, 20), "musica", null);
+
+		mvc.perform(get("/api/v1/eventos"))
+				.andExpect(jsonPath("$.content[0].horaAConfirmar").value(true))
+				.andExpect(jsonPath("$.content[1].horaAConfirmar").value(false));
+	}
+
+	@Test
 	void filtraPorCategoriaGratisYDestacado() throws Exception {
 		var gratis = publicado("Taller gratis", dia(1, 18), "infantil", null);
 		gratis.setGratis(true);
@@ -153,6 +183,15 @@ class EventoControllerTests extends IntegracionTest {
 				.andExpect(jsonPath("$.organizador.instagram").value("culturaayacucho"))
 				.andExpect(jsonPath("$.organizador", not(hasKey("email"))))
 				.andExpect(jsonPath("$", not(hasKey("contactoEmail"))));
+	}
+
+	@Test
+	void detalleDeEventoQueYaPasoSigueRespondiendo() throws Exception {
+		publicado("Evento pasado", dia(-10, 21), "musica", null);
+
+		mvc.perform(get("/api/v1/eventos/evento-pasado"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.titulo").value("Evento pasado"));
 	}
 
 	@Test
