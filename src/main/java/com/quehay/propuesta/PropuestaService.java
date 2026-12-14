@@ -28,7 +28,7 @@ import com.quehay.media.StorageService.ArchivoGuardado;
 import com.quehay.media.ValidadorImagen;
 import com.quehay.media.ValidadorImagen.ImagenValidada;
 import com.quehay.organizador.Organizador;
-import com.quehay.organizador.OrganizadorRepository;
+import com.quehay.organizador.OrganizadorService;
 import com.quehay.propuesta.dto.LugarPropuesto;
 import com.quehay.propuesta.dto.OrganizadorPropuesto;
 import com.quehay.propuesta.dto.PropuestaEvento;
@@ -50,7 +50,7 @@ public class PropuestaService {
 
 	private final EventoRepository eventos;
 	private final CategoriaRepository categorias;
-	private final OrganizadorRepository organizadores;
+	private final OrganizadorService organizadorService;
 	private final LugarService lugarService;
 	private final StorageService storage;
 	private final ValidadorImagen validadorImagen;
@@ -83,7 +83,7 @@ public class PropuestaService {
 		evento.setLinkEntradas(textoONulo(datos.linkEntradas()));
 		evento.setContactoEmail(datos.contactoEmail().strip());
 		evento.setLugar(datos.lugar() == null ? null : lugarService.obtenerOCrearDesdeGoogle(aPlace(datos.lugar())));
-		evento.setOrganizador(crearOrganizador(datos.organizador(), instagram));
+		evento.setOrganizador(organizador(datos.organizador(), instagram, datos.contactoEmail()));
 		if (imagenValidada != null) {
 			ArchivoGuardado archivo = storage.guardar(CARPETA_IMAGENES, imagenValidada.contenido(),
 					imagenValidada.tipo());
@@ -139,13 +139,15 @@ public class PropuestaService {
 		}
 	}
 
-	private Organizador crearOrganizador(OrganizadorPropuesto datos, String instagram) {
+	/**
+	 * Reutiliza el organizador si ya existe (mismo Instagram, o mismo email de contacto y nombre) sin
+	 * modificar sus datos; si no, lo crea. El email que se usa es el de contacto de la propuesta.
+	 */
+	private Organizador organizador(OrganizadorPropuesto datos, String instagram, String contactoEmail) {
 		if (datos == null) {
 			return null;
 		}
-		Organizador organizador = new Organizador(datos.nombre().strip());
-		organizador.setInstagram(instagram);
-		return organizadores.save(organizador);
+		return organizadorService.obtenerOCrear(datos.nombre(), instagram, contactoEmail);
 	}
 
 	private static PlaceGoogle aPlace(LugarPropuesto l) {

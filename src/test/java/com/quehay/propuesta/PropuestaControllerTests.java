@@ -217,6 +217,64 @@ class PropuestaControllerTests extends IntegracionTest {
 		assertThat(unicoEvento().getLugar().getId()).isEqualTo(lugar.getId());
 	}
 
+	// ---------- organizador reutilizable ----------
+
+	@Test
+	void reutilizaElOrganizadorPorInstagram() throws Exception {
+		var marca = organizador("Marca Local", "marcalocal");
+		long antes = organizadores.count();
+
+		proponer(datosConOrganizador("Evento 1", "Marca Local", "@MarcaLocal", "x@example.com"), null)
+				.andExpect(status().isCreated());
+		proponer(datosConOrganizador("Evento 2", "Otro nombre", "https://www.instagram.com/marcalocal/", "y@example.com"), null)
+				.andExpect(status().isCreated());
+
+		assertThat(organizadores.count()).isEqualTo(antes);
+		assertThat(eventos.findAll()).allSatisfy(e -> assertThat(e.getOrganizador().getId()).isEqualTo(marca.getId()));
+	}
+
+	@Test
+	void reutilizaElOrganizadorPorEmailYNombre() throws Exception {
+		var pena = organizador("Peña Los Amigos", null); // email privado@example.com
+		long antes = organizadores.count();
+
+		proponer(datosConOrganizador("Peña de enero", "  pena   los AMIGOS ", null, "Privado@Example.com"), null)
+				.andExpect(status().isCreated());
+
+		assertThat(organizadores.count()).isEqualTo(antes);
+		assertThat(unicoEvento().getOrganizador().getId()).isEqualTo(pena.getId());
+	}
+
+	@Test
+	void mismoEmailConOtroNombreCreaOtroOrganizador() throws Exception {
+		var pena = organizador("Peña Los Amigos", null);
+
+		proponer(datosConOrganizador("Feria", "Feria del Sur", null, "privado@example.com"), null)
+				.andExpect(status().isCreated());
+
+		var nuevo = unicoEvento().getOrganizador();
+		assertThat(nuevo.getId()).isNotEqualTo(pena.getId());
+		assertThat(nuevo.getNombre()).isEqualTo("Feria del Sur");
+		assertThat(nuevo.getEmail()).isEqualTo("privado@example.com");
+	}
+
+	@Test
+	void alReutilizarNoPisaLosDatosDelOrganizador() throws Exception {
+		var marca = organizador("Marca Local", "marcalocal");
+		marca.setTelefono("2296 000000");
+
+		proponer(datosConOrganizador("Evento", "Nombre Trucho", "MarcaLocal", "trucho@example.com"), null)
+				.andExpect(status().isCreated());
+
+		var o = organizadores.findById(marca.getId()).orElseThrow();
+		assertThat(o.getNombre()).isEqualTo("Marca Local");
+		assertThat(o.getEmail()).isEqualTo("privado@example.com");
+		assertThat(o.getTelefono()).isEqualTo("2296 000000");
+		assertThat(o.getInstagram()).isEqualTo("marcalocal");
+		// el contacto enviado queda en el evento, para la moderación
+		assertThat(unicoEvento().getContactoEmail()).isEqualTo("trucho@example.com");
+	}
+
 	// ---------- no se publica ----------
 
 	@Test
@@ -440,6 +498,13 @@ class PropuestaControllerTests extends IntegracionTest {
 				  "lugar": { "googlePlaceId": "%s", "nombre": "%s", "direccion": "Calle 1, Ayacucho",
 				             "latitud": -37.15, "longitud": -58.48, "googleMapsUrl": "https://maps.google.com/?cid=1" } }
 				""".formatted(titulo, dia(3, 21), placeId, nombreLugar);
+	}
+
+	private static String datosConOrganizador(String titulo, String nombre, String instagram, String email) {
+		return """
+				{ "titulo": "%s", "fechaInicio": "%s", "categoria": "musica", "contactoEmail": "%s",
+				  "organizador": { "nombre": "%s", "instagram": %s } }
+				""".formatted(titulo, dia(3, 21), email, nombre, instagram == null ? "null" : "\"" + instagram + "\"");
 	}
 
 	private Evento unicoEvento() {

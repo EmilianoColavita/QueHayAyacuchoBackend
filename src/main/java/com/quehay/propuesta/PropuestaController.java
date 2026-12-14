@@ -46,7 +46,9 @@ public class PropuestaController {
 
 					El evento se crea con estado PENDIENTE y origen FORMULARIO: no aparece en ningún endpoint \
 					público hasta que un admin lo apruebe. Si llega `lugar.googlePlaceId` de un lugar que ya existe, \
-					se reutiliza ese lugar.
+					se reutiliza ese lugar. \
+					El organizador se reutiliza si coincide el Instagram, o el email de contacto y el nombre; \
+					sus datos no se modifican.
 
 					Límite: 5 propuestas aceptadas por hora por IP (configurable). Si el envío pasa por el \
 					servidor de Next, este tiene que reenviar la IP real del cliente en `X-Forwarded-For`.""",
