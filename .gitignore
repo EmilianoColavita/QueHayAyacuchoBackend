@@ -32,5 +32,8 @@ build/
 ### VS Code ###
 .vscode/
 
+# Imágenes subidas en desarrollo
+/media-dev/
+
 # Charlas de trabajo frontend/backend: solo locales, no se suben
 docs/*.md
