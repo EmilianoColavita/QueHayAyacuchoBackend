@@ -3,3 +3,8 @@
 spring:
   flyway:
     locations: classpath:db/migration
+
+app:
+  media:
+    directorio: target/test-media
+    url-publica: http://localhost:8080/media

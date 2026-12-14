@@ -7,9 +7,6 @@ spring:
   flyway:
     clean-disabled: true
 
-server:
-  forward-headers-strategy: framework
-
 management:
   endpoint:
     health:
