@@ -34,6 +34,8 @@ public class SecurityConfig {
 				.requestMatchers("/api/v1/admin/**").denyAll()
 				.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 				.requestMatchers("/api/v1/**").permitAll()
+				// Imágenes subidas (solo lectura). La subida va por /api/v1/eventos/propuestas y /api/v1/admin/media
+				.requestMatchers(HttpMethod.GET, "/media/**").permitAll()
 				.requestMatchers("/error").permitAll()
 				.anyRequest().denyAll());
 		return http.build();

@@ -175,6 +175,10 @@ Nunca se commitean los archivos `.env` ni `.env.local`. Solo los `.env.example`.
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Conexión a la base. En `dev` tienen defaults que apuntan a `localhost:5433` |
 | `CORS_ALLOWED_ORIGINS` | Orígenes permitidos (en `dev`, `http://localhost:3000`) |
 | `PORT` | Puerto del backend (default `8080`) |
+| `MEDIA_DIR` | Carpeta donde se guardan las imágenes subidas (en Docker, un **volumen**). En `dev`: `./media-dev` |
+| `MEDIA_PUBLIC_URL` | URL **pública y absoluta** de `/media` del backend, sin barra final (p. ej. `https://api.quehayayacucho.com.ar/media`). Con ella se arma `imagenUrl`. En `dev`: `http://localhost:8080/media` |
+| `PROPUESTAS_LIMITE_POR_IP`, `PROPUESTAS_VENTANA` | Límite de propuestas públicas por IP (default `5` por `1h`) |
+| `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` | Opcional. Regex de las IPs de los proxies de confianza (ver gotcha 7). Por defecto, localhost y redes privadas |
 
 ---
 
@@ -192,7 +196,7 @@ que-hay-ayacucho/
 │   ├── CLAUDE.md                 Contexto técnico del backend
 │   ├── src/main/java/com/quehay/
 │   │   ├── evento/  lugar/  categoria/  noticia/  organizador/
-│   │   ├── sitemap/  auth/  (moderacion/  media/  más adelante)
+│   │   ├── sitemap/  auth/  propuesta/  media/  (moderacion/  más adelante)
 │   │   └── common/               Errores (ProblemDetail), paginación, CORS, slugs
 │   └── src/main/resources/db/
 │       ├── migration/            Migraciones Flyway V1, V2, … (todas las envs)
@@ -228,7 +232,7 @@ La **fuente de verdad** es la documentación OpenAPI del backend: **Swagger UI**
 | GET | `/categorias` | Música, Teatro, Ferias, Deportes, Infantil, Gastronomía |
 | GET | `/noticias?page=&size=` · `/noticias/{slug}` | Noticias |
 | GET | `/sitemap` | Slugs indexables con `actualizadoEn` |
-| POST | `/eventos/propuestas` | *Próximamente:* propuesta pública (multipart + imagen) |
+| POST | `/eventos/propuestas` | Propuesta pública (multipart: `datos` JSON + `imagen` opcional). Queda `PENDIENTE` |
 | POST | `/auth/login`, `/admin/...` | *Próximamente:* panel de administración (JWT) |
 
 Reglas importantes:
@@ -291,7 +295,10 @@ Reglas importantes:
 3. **Los 404 de la API devuelven `null`, no lanzan un error.** Patrón: `const e = await getEvento(slug); if (!e) notFound();`. Un error lanzado dentro de `"use cache"` pierde su clase al serializarse.
 4. **Postgres de dev escucha en el puerto 5433**, no en el 5432, para no chocar con un Postgres instalado localmente.
 5. **`MEDIA_URL` se lee en el build**, no en runtime. Si cambia el dominio de las imágenes, hay que volver a compilar el frontend.
-6. **Formulario "Publicá tu evento":** si el envío pasa por el servidor de Next, hay que reenviar la IP real del cliente en `X-Forwarded-For`, porque el backend limita las propuestas por IP.
+6. **Formulario "Publicá tu evento":** si el envío pasa por el servidor de Next, hay que reenviar la IP real del cliente en `X-Forwarded-For`, porque el backend limita las propuestas por IP. La parte `datos` del multipart tiene que ir con `Content-Type: application/json` (en Node: `form.append("datos", new Blob([JSON.stringify(datos)], { type: "application/json" }))`).
+7. **IP real detrás de proxies:** el backend usa `server.forward-headers-strategy: native` (RemoteIpValve de Tomcat). Solo cree en `X-Forwarded-For` si la conexión viene de un **proxy de confianza** (localhost y redes privadas: la red de Docker donde viven Next y el proxy de Dokploy) y toma la primera IP de la derecha que no es de confianza, así que un cliente no puede falsear su IP. **Supuesto:** el backend no se expone a Internet sin pasar por ese proxy. Si la topología cambia, ajustar `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES`.
+8. **Límite de propuestas en memoria:** es por instancia y se reinicia con la app. Alcanza para un solo contenedor; si se escala a varios, hay que moverlo a la base o a Redis.
+9. **Imágenes en producción:** `MEDIA_DIR` tiene que ser un volumen persistente; si no, se pierden en cada deploy.
 
 ---
 
@@ -312,7 +319,7 @@ Reglas importantes:
 - [x] 1. Proyecto, docker-compose, perfiles y Flyway
 - [x] 2. Entidades, migraciones y datos de prueba
 - [x] 3. Endpoints públicos de lectura, Swagger y tests (más los ajustes V4 pedidos por el front)
-- [ ] 4. Propuestas públicas y subida de imágenes
+- [x] 4. Propuestas públicas y subida de imágenes
 - [ ] 5. Auth JWT, endpoints de admin y moderación
 - [ ] 6. Dockerfile de producción
 
@@ -326,7 +333,7 @@ Reglas importantes:
 2. Trabajá en una rama propia (`feature/home-este-finde`, `fix/badge-fecha`…) y abrí un Pull Request contra `main`.
 3. Antes de abrir el PR:
    - **frontend:** `npm run lint` y `npm run build`, sin errores
-   - **backend:** `.\mvnw.cmd test`, en verde
+   - **backend:** `.\mvnw.cmd test`, en verde (GitHub Actions corre `mvnw verify` en cada PR)
 4. Trabajamos **por etapas chicas**: una funcionalidad por PR, con una descripción breve de qué cambia y cómo probarlo.
 5. Si tocás el contrato de la API, mantené al día la documentación de Swagger y `frontend/lib/api/types.ts`, y avisá a quien esté trabajando en la otra parte.
 

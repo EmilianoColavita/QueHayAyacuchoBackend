@@ -24,3 +24,6 @@ logging:
 app:
   cors:
     allowed-origins: http://localhost:3000
+  media:
+    directorio: ${MEDIA_DIR:./media-dev}
+    url-publica: ${MEDIA_PUBLIC_URL:http://localhost:8080/media}

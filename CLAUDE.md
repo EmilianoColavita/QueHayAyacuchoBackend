@@ -100,6 +100,14 @@ com.quehay
 - **Imágenes**: `imagenUrl` siempre es una URL absoluta. Medida recomendada 1200×630 (1.91:1); JPG, PNG o WebP, hasta 5MB.
 - El front llama a la API solo desde el servidor de Next (`API_URL`). Si las propuestas pasan por el servidor de Next, este debe reenviar la IP real del cliente en `X-Forwarded-For` (para el límite por IP).
 
+### Propuestas e imágenes (etapa 4, ya implementado)
+- `POST /eventos/propuestas`: multipart con `datos` (application/json, `PropuestaEvento`) e `imagen` (opcional). Responde 201 `{ id, titulo, estado, imagenUrl, mensaje }` (sin slug ni `contactoEmail`). Crea el evento `PENDIENTE` / `FORMULARIO`; `estado`, `destacado`, `origen` e `imagenUrl` que mande el cliente se ignoran.
+- `datos`: `titulo`, `fechaInicio` y `categoria` (slug) y `contactoEmail` obligatorios; opcionales `descripcion`, `fechaFin`, `horaAConfirmar`, `precio` (se descarta si `gratis`), `gratis`, `linkEntradas` (http/https), `lugar: { googlePlaceId, nombre, direccion, latitud, longitud, googleMapsUrl }`, `organizador: { nombre, instagram }`. No se aceptan eventos ya terminados.
+- Imagen: JPG/PNG/WebP detectado por contenido (magic bytes), máx. 5 MB (413 si se pasa). Se guarda con nombre UUID detrás de `StorageService` (`AlmacenamientoLocal`, carpeta `MEDIA_DIR`) y se sirve en `/media/**` con cache inmutable; `imagenUrl` = `MEDIA_PUBLIC_URL` + clave. Si la transacción falla, el archivo se borra.
+- Lugar: se reutiliza si existe el `googlePlaceId` (sin pisar sus datos); si no, se crea. Cada propuesta con organizador crea un `Organizador` nuevo.
+- Límite: 5 propuestas **aceptadas** por hora por IP (`app.propuestas.*`), en memoria; 429 con `Retry-After`. IP resuelta por Tomcat (`forward-headers-strategy: native`) confiando en `X-Forwarded-For` solo desde proxies internos.
+- Errores de imagen y de reglas de negocio usan `errores: { campo: mensaje }` (`imagen`, `categoria`, `fechaInicio`, `fechaFin`, `organizador.instagram`, …).
+
 ## Convenciones
 
 - Slugs generados automáticamente desde el título (sin tildes, minúsculas, guiones), únicos: si existe se agrega sufijo `-2`, `-3`, …

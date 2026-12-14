@@ -8,10 +8,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -19,6 +21,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -39,6 +43,20 @@ public class ManejadorErrores extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(SolicitudInvalidaException.class)
 	ProblemDetail solicitudInvalida(SolicitudInvalidaException ex) {
 		return problema(HttpStatus.BAD_REQUEST, "Solicitud inválida", ex.getMessage());
+	}
+
+	@ExceptionHandler(DatosInvalidosException.class)
+	ResponseEntity<ProblemDetail> datosInvalidos(DatosInvalidosException ex) {
+		ProblemDetail problema = validacion(ex.getErrores());
+		problema.setStatus(ex.getStatus());
+		return ResponseEntity.status(ex.getStatus()).body(problema);
+	}
+
+	@ExceptionHandler(DemasiadasSolicitudesException.class)
+	ResponseEntity<ProblemDetail> demasiadasSolicitudes(DemasiadasSolicitudesException ex) {
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+				.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getSegundosDeEspera()))
+				.body(problema(HttpStatus.TOO_MANY_REQUESTS, "Demasiadas solicitudes", ex.getMessage()));
 	}
 
 	@ExceptionHandler(Exception.class)
@@ -86,6 +104,38 @@ public class ManejadorErrores extends ResponseEntityExceptionHandler {
 			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND).headers(headers)
 				.body(problema(HttpStatus.NOT_FOUND, "Recurso no encontrado", "No existe el recurso solicitado"));
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		ProblemDetail problema = validacion(Map.of("imagen", "La imagen no puede superar los 5 MB"));
+		problema.setStatus(HttpStatus.CONTENT_TOO_LARGE);
+		return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).headers(headers).body(problema);
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleMissingServletRequestPart(MissingServletRequestPartException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		String detalle = "Falta la parte '%s' de la solicitud".formatted(ex.getRequestPartName());
+		return ResponseEntity.badRequest().headers(headers)
+				.body(problema(HttpStatus.BAD_REQUEST, "Solicitud inválida", detalle));
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		return ResponseEntity.badRequest().headers(headers).body(problema(HttpStatus.BAD_REQUEST,
+				"Solicitud inválida", "Los datos enviados no tienen un formato válido"));
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleHttpMediaTypeNotSupported(HttpMediaTypeNotSupportedException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		String detalle = ex.getContentType() == null ? "Falta el tipo de contenido de la solicitud"
+				: "El tipo de contenido '%s' no es compatible con esta operación".formatted(ex.getContentType());
+		return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).headers(headers)
+				.body(problema(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Tipo de contenido no soportado", detalle));
 	}
 
 	private static ProblemDetail validacion(Map<String, String> errores) {
