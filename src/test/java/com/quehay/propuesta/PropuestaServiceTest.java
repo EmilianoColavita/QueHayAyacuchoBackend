@@ -41,6 +41,7 @@ import com.quehay.media.TipoImagen;
 import com.quehay.media.ValidadorImagen;
 import com.quehay.organizador.Organizador;
 import com.quehay.organizador.OrganizadorRepository;
+import com.quehay.organizador.OrganizadorService;
 import com.quehay.propuesta.dto.LugarPropuesto;
 import com.quehay.propuesta.dto.OrganizadorPropuesto;
 import com.quehay.propuesta.dto.PropuestaEvento;
@@ -67,7 +68,7 @@ class PropuestaServiceTest {
 		storage = mock(StorageService.class);
 		var validador = new ValidadorImagen(
 				new MediaProperties(java.nio.file.Path.of("x"), "https://x.com/media", DataSize.ofMegabytes(5)));
-		service = new PropuestaService(eventos, categorias, organizadores, lugarService, storage, validador,
+		service = new PropuestaService(eventos, categorias, new OrganizadorService(organizadores), lugarService, storage, validador,
 				Clock.fixed(AHORA, Fechas.ZONA));
 
 		when(categorias.findBySlug("musica")).thenReturn(Optional.of(new Categoria("Música", "musica", "music")));
