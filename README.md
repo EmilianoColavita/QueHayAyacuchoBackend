@@ -175,6 +175,8 @@ docker run -d --name quehay-backend --network quehay -p 8080:8080 `
   -e DB_USERNAME=quehay -e DB_PASSWORD=cambiame `
   -e MEDIA_PUBLIC_URL=http://localhost:8080/media `
   -e CORS_ALLOWED_ORIGINS=http://localhost:3000 `
+  -e JWT_SECRET=una-clave-al-azar-de-al-menos-32-caracteres `
+  -e ADMIN_EMAIL=admin@example.com -e ADMIN_PASSWORD=una-clave-larga `
   -v quehay-media:/app/media `
   quehay-backend
 ```
@@ -185,6 +187,8 @@ Después: `docker ps` muestra el estado `healthy` cuando la app terminó de arra
 | --- | --- | --- | --- |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | **Sí** | — | Conexión a Postgres (`jdbc:postgresql://host:5432/base`) |
 | `MEDIA_PUBLIC_URL` | **Sí** | — | URL pública y absoluta de `/media`, sin barra final |
+| `JWT_SECRET` | **Sí** | — | Clave de los tokens del admin, al menos 32 caracteres (`openssl rand -base64 48`) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Para usar el panel | — | Admin del panel (contraseña de al menos 12 caracteres). Se crea al arrancar; cambiar la contraseña y reiniciar la actualiza |
 | `CORS_ALLOWED_ORIGINS` | Recomendada | `http://localhost:3000` | Origen del frontend en producción |
 | `MEDIA_DIR` | No | `/app/media` | Carpeta de imágenes. **Montá ahí un volumen persistente** |
 | `SPRING_PROFILES_ACTIVE` | No | `prod` | |

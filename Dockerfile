@@ -49,7 +49,7 @@ COPY --from=build --chown=quehay:quehay /workspace/extracted/spring-boot-loader/
 COPY --from=build --chown=quehay:quehay /workspace/extracted/snapshot-dependencies/ ./
 COPY --from=build --chown=quehay:quehay /workspace/extracted/application/ ./
 
-# Defaults de producción. Lo sensible (DB_*, MEDIA_PUBLIC_URL, CORS_ALLOWED_ORIGINS) se pasa al correr.
+# Defaults de producción. Lo sensible (DB_*, MEDIA_PUBLIC_URL, CORS_ALLOWED_ORIGINS, JWT_SECRET, ADMIN_*) se pasa al correr.
 # MEDIA_DIR apunta a /app/media: montar ahí un volumen persistente o se pierden las imágenes en cada deploy.
 ENV SPRING_PROFILES_ACTIVE=prod \
     PORT=8080 \
