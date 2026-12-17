@@ -64,3 +64,16 @@ app:
     ventana: ${PROPUESTAS_VENTANA:1h}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  jwt:
+    # Clave HMAC (HS256) de al menos 32 caracteres. Obligatoria en prod (sin ella no arranca).
+    # En dev y tests, si falta, se genera una al azar en cada arranque.
+    secreto: ${JWT_SECRET:}
+    duracion: ${JWT_DURACION:8h}
+  admin:
+    # Admin inicial: si están las dos, al arrancar se crea (o se le actualiza la contraseña). Nunca en el repo.
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+  login:
+    # Freno a la fuerza bruta: intentos fallidos de login por IP en la ventana
+    intentos-por-ip: ${LOGIN_INTENTOS_POR_IP:10}
+    ventana: ${LOGIN_VENTANA:15m}

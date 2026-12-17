@@ -26,6 +26,8 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import com.quehay.auth.CredencialesInvalidasException;
+
 /**
  * Errores de la API como ProblemDetail (RFC 7807), con mensajes en español.
  * Para errores de validación se agrega la propiedad "errores": { campo: mensaje }.
@@ -38,6 +40,11 @@ public class ManejadorErrores extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(RecursoNoEncontradoException.class)
 	ProblemDetail noEncontrado(RecursoNoEncontradoException ex) {
 		return problema(HttpStatus.NOT_FOUND, "Recurso no encontrado", ex.getMessage());
+	}
+
+	@ExceptionHandler(CredencialesInvalidasException.class)
+	ProblemDetail credencialesInvalidas(CredencialesInvalidasException ex) {
+		return problema(HttpStatus.UNAUTHORIZED, "Credenciales inválidas", ex.getMessage());
 	}
 
 	@ExceptionHandler(SolicitudInvalidaException.class)

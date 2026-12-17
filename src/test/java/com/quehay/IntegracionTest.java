@@ -9,10 +9,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.quehay.auth.Rol;
+import com.quehay.auth.TokenService;
+import com.quehay.auth.Usuario;
+import com.quehay.auth.UsuarioRepository;
 import com.quehay.categoria.CategoriaRepository;
 import com.quehay.common.EstadoPublicacion;
 import com.quehay.common.Fechas;
@@ -55,6 +60,27 @@ public abstract class IntegracionTest {
 
 	@Autowired
 	protected OrganizadorRepository organizadores;
+
+	@Autowired
+	protected UsuarioRepository usuarios;
+
+	@Autowired
+	protected PasswordEncoder passwordEncoder;
+
+	@Autowired
+	private TokenService tokenService;
+
+	/** Contraseña de los admins que crean los tests. */
+	protected static final String PASSWORD_ADMIN = "clave-de-test-segura";
+
+	protected Usuario admin(String email) {
+		return usuarios.save(new Usuario(email, passwordEncoder.encode(PASSWORD_ADMIN), Rol.ADMIN));
+	}
+
+	/** Header Authorization con un JWT válido de un admin. */
+	protected String bearerAdmin() {
+		return "Bearer " + tokenService.emitir(admin("admin-test@example.com"));
+	}
 
 	protected static OffsetDateTime ahora() {
 		return OffsetDateTime.now(Fechas.ZONA);
