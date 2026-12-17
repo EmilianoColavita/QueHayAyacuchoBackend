@@ -29,6 +29,20 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
 	@EntityGraph(attributePaths = { "categoria", "lugar", "organizador" })
 	Optional<Evento> findBySlugAndEstado(String slug, EstadoPublicacion estado);
 
+	// ---------- panel de admin (cualquier estado, con todas las relaciones) ----------
+
+	@EntityGraph(attributePaths = { "categoria", "lugar", "organizador" })
+	Page<Evento> findByEstado(EstadoPublicacion estado, Pageable pageable);
+
+	@EntityGraph(attributePaths = { "categoria", "lugar", "organizador" })
+	@Query("select e from Evento e")
+	Page<Evento> findTodos(Pageable pageable);
+
+	@EntityGraph(attributePaths = { "categoria", "lugar", "organizador" })
+	Optional<Evento> findConRelacionesById(Long id);
+
+	boolean existsByLugarId(Long lugarId);
+
 	/** Eventos de un lugar que todavía no terminaron, ordenados por fecha. */
 	@EntityGraph(attributePaths = { "categoria", "lugar" })
 	@Query("""
