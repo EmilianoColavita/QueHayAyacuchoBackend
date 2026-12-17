@@ -1,0 +1,7 @@
+# Contexto de build mínimo: se ignora todo y se habilita solo lo que necesita el Dockerfile.
+# Así no entran target/, .git, .idea, imágenes de dev (media-dev/), .env ni otros secretos.
+*
+!mvnw
+!.mvn/wrapper/maven-wrapper.properties
+!pom.xml
+!src/main/

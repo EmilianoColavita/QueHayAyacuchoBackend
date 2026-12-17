@@ -150,6 +150,55 @@ Abrí <http://localhost:3000>.
 | `npm run lint` | ESLint |
 | `npx tsc --noEmit` | Chequeo de tipos sin compilar |
 
+### 4. Imagen Docker de producción (backend)
+
+El backend tiene un `Dockerfile` multi-stage: compila con el Maven wrapper sobre un JDK 21 y la imagen final es un **JRE 21 Alpine**, con el jar separado en capas, **usuario no root** (`quehay`, uid 10001), perfil **`prod`** y **healthcheck** contra `/actuator/health/readiness`. El build **no corre los tests** (necesitan Docker por Testcontainers); los corre GitHub Actions, que además construye la imagen y la prueba contra un Postgres en cada PR.
+
+**Construir** (desde la carpeta `backend/`):
+
+```powershell
+docker build -t quehay-backend .
+```
+
+**Correr** (ejemplo con un Postgres en la misma red de Docker):
+
+```powershell
+docker network create quehay
+docker volume create quehay-media
+
+docker run -d --name quehay-db --network quehay `
+  -e POSTGRES_DB=quehay -e POSTGRES_USER=quehay -e POSTGRES_PASSWORD=cambiame `
+  postgres:17-alpine
+
+docker run -d --name quehay-backend --network quehay -p 8080:8080 `
+  -e DB_URL=jdbc:postgresql://quehay-db:5432/quehay `
+  -e DB_USERNAME=quehay -e DB_PASSWORD=cambiame `
+  -e MEDIA_PUBLIC_URL=http://localhost:8080/media `
+  -e CORS_ALLOWED_ORIGINS=http://localhost:3000 `
+  -v quehay-media:/app/media `
+  quehay-backend
+```
+
+Después: `docker ps` muestra el estado `healthy` cuando la app terminó de arrancar (Flyway incluido), y <http://localhost:8080/api/v1/categorias> responde. Los logs, con `docker logs -f quehay-backend`.
+
+| Variable | ¿Obligatoria? | Default en la imagen | Descripción |
+| --- | --- | --- | --- |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | **Sí** | — | Conexión a Postgres (`jdbc:postgresql://host:5432/base`) |
+| `MEDIA_PUBLIC_URL` | **Sí** | — | URL pública y absoluta de `/media`, sin barra final |
+| `CORS_ALLOWED_ORIGINS` | Recomendada | `http://localhost:3000` | Origen del frontend en producción |
+| `MEDIA_DIR` | No | `/app/media` | Carpeta de imágenes. **Montá ahí un volumen persistente** |
+| `SPRING_PROFILES_ACTIVE` | No | `prod` | |
+| `PORT` | No | `8080` | Puerto interno (el healthcheck lo usa) |
+| `JAVA_OPTS` | No | `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` | Opciones de la JVM (la memoria se ajusta al límite del contenedor) |
+| `PROPUESTAS_LIMITE_POR_IP`, `PROPUESTAS_VENTANA`, `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` | No | ver [Variables de entorno](#variables-de-entorno) | |
+
+Notas:
+
+- **Volumen de imágenes:** sin un volumen en `/app/media`, las imágenes subidas se pierden en cada deploy. Un volumen con nombre (como `quehay-media`) hereda los permisos del usuario `quehay` la primera vez. Si usás una carpeta del host (bind mount), dale permisos de escritura al uid `10001` (`chown -R 10001:10001 /ruta/en/el/host`).
+- **Dokploy:** aplicación de tipo *Dockerfile* apuntando a este repo, puerto `8080`, las variables de arriba y un *volume mount* en `/app/media`. El healthcheck de la imagen le indica cuándo el contenedor está listo.
+- **Healthcheck:** `/actuator/health/readiness` (público, sin detalles en `prod`). También están `/actuator/health/liveness` y `/actuator/health`, que incluye la base de datos.
+- Si falta una variable obligatoria, la app no arranca y el error aparece en `docker logs`.
+
 ---
 
 ## Variables de entorno
