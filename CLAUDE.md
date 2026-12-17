@@ -40,7 +40,7 @@ com.quehay
 ├── categoria/
 ├── noticia/
 ├── organizador/
-├── moderacion/    cola de pendientes, aprobar/rechazar
+├── moderacion/    (la cola y aprobar/rechazar viven en evento/EventoAdmin*: GET ?estado=PENDIENTE y PATCH /estado)
 ├── media/         subida de imágenes detrás de StorageService (impl. inicial: disco local / volumen Docker; después S3/R2)
 ├── auth/
 └── common/        errores globales con ProblemDetail, paginación, CORS, slugs, etc.
@@ -108,6 +108,16 @@ com.quehay
 - Organizador (`OrganizadorService.obtenerOCrear`): se reutiliza uno existente 1) por Instagram normalizado o, si no hay o no coincide, 2) por email (`contactoEmail` en minúsculas y sin espacios) **y** nombre normalizado (minúsculas, sin acentos, espacios colapsados); 3) si no, se crea con ese email. Al reutilizar **no** se modifican sus datos (la propuesta es anónima). Índices `lower(instagram)` y `lower(email)` (V5).
 - Límite: 5 propuestas **aceptadas** por hora por IP (`app.propuestas.*`), en memoria; 429 con `Retry-After`. IP resuelta por Tomcat (`forward-headers-strategy: native`) confiando en `X-Forwarded-For` solo desde proxies internos.
 - Errores de imagen y de reglas de negocio usan `errores: { campo: mensaje }` (`imagen`, `categoria`, `fechaInicio`, `fechaFin`, `organizador.instagram`, …).
+
+### Auth, admin y moderación (etapa 5, ya implementado)
+- `POST /auth/login` `{ email, password }` → `{ token }` (JWT HS256 con Nimbus/`spring-boot-starter-security-oauth2-resource-server`; `sub` = email, claim `rol`, `iss` = `que-hay-ayacucho`, vence a las 8 h). Credenciales malas → 401 (mismo mensaje si el email no existe). 10 intentos fallidos por IP en 15 min → 429 con `Retry-After` (`app.login.*`, en memoria).
+- `/api/v1/admin/**` exige `Authorization: Bearer <token>` con rol ADMIN: sin token o token inválido/vencido → 401, otro rol → 403, ambos ProblemDetail. El token **solo se lee en `/admin`**: en las rutas públicas un header `Authorization` roto se ignora.
+- Secretos por env: `JWT_SECRET` (≥ 32 caracteres; obligatoria en `prod`, en dev/tests se genera al azar si falta), `ADMIN_EMAIL` + `ADMIN_PASSWORD` (≥ 12): al arrancar se crea el admin o se le actualiza la contraseña (`AdminInicial`, guarda hash BCrypt). Sin esas variables no hay admin.
+- **Eventos** (`EventoAdminController`): `GET /admin/eventos?estado=&page=&size=` → Página de `EventoAdmin` (todos los campos, incluido `contactoEmail`, `origen`, `destacadoVigente`, `lugar: {id, slug, nombre}`, `organizador` completo; incluye pasados). Con `estado=PENDIENTE` es la **cola de moderación** (orden `creadoEn` asc); si no, `fechaInicio` desc. `GET /admin/eventos/{id}` (agregado para el formulario de edición). `POST` (JSON `EventoAdminRequest`, 201): origen ADMIN, **nace PUBLICADO** salvo que mande `estado` (P-005, confirmado). `PUT /{id}`: reemplaza los datos editables; el slug, el origen y el destacado no cambian, `estado` null = no cambia. `PATCH /{id}/estado` `{ estado }`: aprobar = PUBLICADO, rechazar = RECHAZADO, PENDIENTE = vuelve a la cola. `PATCH /{id}/destacado` `{ destacado, destacadoHasta }` (futuro o null). `DELETE /{id}` → 204.
+- `EventoAdminRequest`: `titulo`, `fechaInicio`, `categoria` (slug) obligatorios; `lugarId` (lugar existente; null = a confirmar), `organizador: { nombre, instagram }` (se reutiliza con `OrganizadorService.obtenerOCrear` usando `contactoEmail`), `horaAConfirmar` (RN-QH-004 vía `RangoFechas`), `precio` descartado si `gratis`. `imagenUrl` tiene que ser de `MEDIA_PUBLIC_URL` (subida con `POST /admin/media`). Admite eventos pasados.
+- **Lugares** (`LugarAdminController`): `GET /admin/lugares` → `LugarAdmin[]` (todos, por nombre), `GET/PUT/DELETE /admin/lugares/{id}`, `POST`. Slug fijo al editar; Instagram normalizado; `googlePlaceId` repetido → 409; borrar un lugar con eventos (cualquier estado) → 409.
+- **Media**: `POST /admin/media` (multipart `imagen`) → 201 `{ url }`, misma validación que las propuestas, carpeta `admin/`.
+- Pendiente para otra tarjeta: CRUD de `/admin/noticias` y `/admin/categorias`.
 
 ## Convenciones
 
