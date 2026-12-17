@@ -29,4 +29,9 @@ public record MediaProperties(Path directorio, String urlPublica, DataSize taman
 		}
 		tamanoMaximo = tamanoMaximo == null ? DataSize.ofMegabytes(5) : tamanoMaximo;
 	}
+
+	/** true si la URL es de un archivo servido por este backend (subido con POST /admin/media o una propuesta). */
+	public boolean esUrlPropia(String url) {
+		return url != null && url.startsWith(urlPublica + "/");
+	}
 }

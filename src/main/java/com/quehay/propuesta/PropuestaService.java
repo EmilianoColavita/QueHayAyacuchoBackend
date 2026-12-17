@@ -1,8 +1,6 @@
 package com.quehay.propuesta;
 
 import java.time.Clock;
-import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.OffsetDateTime;
 
 import org.springframework.stereotype.Service;
@@ -15,12 +13,12 @@ import com.quehay.categoria.Categoria;
 import com.quehay.categoria.CategoriaRepository;
 import com.quehay.common.DatosInvalidosException;
 import com.quehay.common.EstadoPublicacion;
-import com.quehay.common.Fechas;
 import com.quehay.common.Instagram;
 import com.quehay.common.Slugs;
 import com.quehay.evento.Evento;
 import com.quehay.evento.EventoRepository;
 import com.quehay.evento.OrigenEvento;
+import com.quehay.evento.RangoFechas;
 import com.quehay.lugar.LugarService;
 import com.quehay.lugar.dto.PlaceGoogle;
 import com.quehay.media.StorageService;
@@ -45,7 +43,6 @@ import lombok.RequiredArgsConstructor;
 public class PropuestaService {
 
 	static final String CARPETA_IMAGENES = "eventos";
-	static final LocalTime FIN_DEL_DIA = LocalTime.of(23, 59);
 	static final String MENSAJE_OK = "¡Gracias! Recibimos tu evento. Lo vamos a revisar antes de publicarlo.";
 
 	private final EventoRepository eventos;
@@ -66,7 +63,7 @@ public class PropuestaService {
 		if (datos.lugar() != null) {
 			exigirTextoConSlug(datos.lugar().nombre(), "lugar.nombre", "El nombre del lugar tiene que tener letras o números");
 		}
-		Rango rango = calcularRango(datos);
+		RangoFechas rango = calcularRango(datos);
 		String instagram = normalizarInstagram(datos.organizador());
 		ImagenValidada imagenValidada = imagen == null || imagen.isEmpty() ? null : validadorImagen.validar(imagen);
 
@@ -95,29 +92,13 @@ public class PropuestaService {
 				guardado.getImagenUrl(), MENSAJE_OK);
 	}
 
-	/**
-	 * Hora a confirmar: se guarda el día completo (00:00 a 23:59, hora de Ayacucho) para que el
-	 * evento no "termine" a las 00:00 y desaparezca de los listados.
-	 */
-	Rango calcularRango(PropuestaEvento datos) {
-		OffsetDateTime inicio;
-		OffsetDateTime fin;
-		if (datos.esHoraAConfirmar()) {
-			LocalDate dia = datos.fechaInicio().atZoneSameInstant(Fechas.ZONA).toLocalDate();
-			inicio = dia.atStartOfDay(Fechas.ZONA).toOffsetDateTime();
-			fin = dia.atTime(FIN_DEL_DIA).atZone(Fechas.ZONA).toOffsetDateTime();
-		} else {
-			inicio = datos.fechaInicio();
-			fin = datos.fechaFin();
-			if (fin != null && fin.isBefore(inicio)) {
-				throw new DatosInvalidosException("fechaFin", "La fecha de fin no puede ser anterior a la de inicio");
-			}
-		}
-		OffsetDateTime terminaEn = fin != null ? fin : inicio;
-		if (terminaEn.isBefore(OffsetDateTime.now(clock))) {
+	/** Fechas con que se guarda (RN-QH-004). Una propuesta no puede ser de un evento que ya terminó. */
+	RangoFechas calcularRango(PropuestaEvento datos) {
+		RangoFechas rango = RangoFechas.de(datos.fechaInicio(), datos.fechaFin(), datos.esHoraAConfirmar());
+		if (rango.terminaEn().isBefore(OffsetDateTime.now(clock))) {
 			throw new DatosInvalidosException("fechaInicio", "El evento ya pasó: revisá la fecha");
 		}
-		return new Rango(inicio, fin);
+		return rango;
 	}
 
 	private static void exigirTextoConSlug(String texto, String campo, String mensaje) {
@@ -174,6 +155,4 @@ public class PropuestaService {
 		return texto == null || texto.isBlank() ? null : texto.strip();
 	}
 
-	record Rango(OffsetDateTime inicio, OffsetDateTime fin) {
-	}
 }

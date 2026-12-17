@@ -175,6 +175,8 @@ docker run -d --name quehay-backend --network quehay -p 8080:8080 `
   -e DB_USERNAME=quehay -e DB_PASSWORD=cambiame `
   -e MEDIA_PUBLIC_URL=http://localhost:8080/media `
   -e CORS_ALLOWED_ORIGINS=http://localhost:3000 `
+  -e JWT_SECRET=una-clave-al-azar-de-al-menos-32-caracteres `
+  -e ADMIN_EMAIL=admin@example.com -e ADMIN_PASSWORD=una-clave-larga `
   -v quehay-media:/app/media `
   quehay-backend
 ```
@@ -185,6 +187,8 @@ Después: `docker ps` muestra el estado `healthy` cuando la app terminó de arra
 | --- | --- | --- | --- |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | **Sí** | — | Conexión a Postgres (`jdbc:postgresql://host:5432/base`) |
 | `MEDIA_PUBLIC_URL` | **Sí** | — | URL pública y absoluta de `/media`, sin barra final |
+| `JWT_SECRET` | **Sí** | — | Clave de los tokens del admin, al menos 32 caracteres (`openssl rand -base64 48`) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Para usar el panel | — | Admin del panel (contraseña de al menos 12 caracteres). Se crea al arrancar; cambiar la contraseña y reiniciar la actualiza |
 | `CORS_ALLOWED_ORIGINS` | Recomendada | `http://localhost:3000` | Origen del frontend en producción |
 | `MEDIA_DIR` | No | `/app/media` | Carpeta de imágenes. **Montá ahí un volumen persistente** |
 | `SPRING_PROFILES_ACTIVE` | No | `prod` | |
@@ -227,6 +231,10 @@ Nunca se commitean los archivos `.env` ni `.env.local`. Solo los `.env.example`.
 | `MEDIA_DIR` | Carpeta donde se guardan las imágenes subidas (en Docker, un **volumen**). En `dev`: `./media-dev` |
 | `MEDIA_PUBLIC_URL` | URL **pública y absoluta** de `/media` del backend, sin barra final (p. ej. `https://api.quehayayacucho.com.ar/media`). Con ella se arma `imagenUrl`. En `dev`: `http://localhost:8080/media` |
 | `PROPUESTAS_LIMITE_POR_IP`, `PROPUESTAS_VENTANA` | Límite de propuestas públicas por IP (default `5` por `1h`) |
+| `JWT_SECRET` | Clave para firmar los tokens del admin, **al menos 32 caracteres** (p. ej. `openssl rand -base64 48`). **Obligatoria en `prod`**; en `dev`, si falta, se genera una al azar en cada arranque |
+| `JWT_DURACION` | Validez del token (default `8h`) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Admin del panel (contraseña de **al menos 12 caracteres**). Al arrancar se crea o se le actualiza la contraseña. Sin ellas no hay admin |
+| `LOGIN_INTENTOS_POR_IP`, `LOGIN_VENTANA` | Intentos fallidos de login admitidos por IP (default `10` cada `15m`) |
 | `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` | Opcional. Regex de las IPs de los proxies de confianza (ver gotcha 7). Por defecto, localhost y redes privadas |
 
 ---
@@ -245,7 +253,7 @@ que-hay-ayacucho/
 │   ├── CLAUDE.md                 Contexto técnico del backend
 │   ├── src/main/java/com/quehay/
 │   │   ├── evento/  lugar/  categoria/  noticia/  organizador/
-│   │   ├── sitemap/  auth/  propuesta/  media/  (moderacion/  más adelante)
+│   │   ├── sitemap/  auth/  propuesta/  media/
 │   │   └── common/               Errores (ProblemDetail), paginación, CORS, slugs
 │   └── src/main/resources/db/
 │       ├── migration/            Migraciones Flyway V1, V2, … (todas las envs)
@@ -282,7 +290,8 @@ La **fuente de verdad** es la documentación OpenAPI del backend: **Swagger UI**
 | GET | `/noticias?page=&size=` · `/noticias/{slug}` | Noticias |
 | GET | `/sitemap` | Slugs indexables con `actualizadoEn` |
 | POST | `/eventos/propuestas` | Propuesta pública (multipart: `datos` JSON + `imagen` opcional). Queda `PENDIENTE` |
-| POST | `/auth/login`, `/admin/...` | *Próximamente:* panel de administración (JWT) |
+| POST | `/auth/login` | `{ token }` (JWT del admin, vence a las 8 h) |
+| GET · POST · PUT · PATCH · DELETE | `/admin/eventos`, `/admin/lugares`, `POST /admin/media` | Panel de administración y moderación. Exigen `Authorization: Bearer <token>` |
 
 Reglas importantes:
 
@@ -348,6 +357,7 @@ Reglas importantes:
 7. **IP real detrás de proxies:** el backend usa `server.forward-headers-strategy: native` (RemoteIpValve de Tomcat). Solo cree en `X-Forwarded-For` si la conexión viene de un **proxy de confianza** (localhost y redes privadas: la red de Docker donde viven Next y el proxy de Dokploy) y toma la primera IP de la derecha que no es de confianza, así que un cliente no puede falsear su IP. **Supuesto:** el backend no se expone a Internet sin pasar por ese proxy. Si la topología cambia, ajustar `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES`.
 8. **Límite de propuestas en memoria:** es por instancia y se reinicia con la app. Alcanza para un solo contenedor; si se escala a varios, hay que moverlo a la base o a Redis.
 9. **Imágenes en producción:** `MEDIA_DIR` tiene que ser un volumen persistente; si no, se pierden en cada deploy.
+10. **Panel de admin en dev:** arrancá el backend con `ADMIN_EMAIL` y `ADMIN_PASSWORD` definidas (en PowerShell: `$env:ADMIN_EMAIL="admin@example.com"; $env:ADMIN_PASSWORD="una-clave-larga"`), hacé login en Swagger (`POST /auth/login`) y pegá el token en **Authorize**. Sin `JWT_SECRET`, los tokens dejan de valer cada vez que se reinicia la app.
 
 ---
 
@@ -369,7 +379,7 @@ Reglas importantes:
 - [x] 2. Entidades, migraciones y datos de prueba
 - [x] 3. Endpoints públicos de lectura, Swagger y tests (más los ajustes V4 pedidos por el front)
 - [x] 4. Propuestas públicas y subida de imágenes
-- [ ] 5. Auth JWT, endpoints de admin y moderación
+- [x] 5. Auth JWT, endpoints de admin (eventos, lugares, media) y moderación
 - [ ] 6. Dockerfile de producción
 
 **Después del MVP:** eventos destacados pagos, resumen semanal por WhatsApp e ingesta desde Instagram.
