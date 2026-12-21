@@ -43,6 +43,8 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
 
 	boolean existsByLugarId(Long lugarId);
 
+	long countByCategoriaId(Long categoriaId);
+
 	/** Eventos de un lugar que todavía no terminaron, ordenados por fecha. */
 	@EntityGraph(attributePaths = { "categoria", "lugar" })
 	@Query("""
