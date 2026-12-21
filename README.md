@@ -139,7 +139,7 @@ Abrí <http://localhost:3000>.
 
 **No hace falta tener el backend levantado para trabajar en el frontend.** Con `USE_MOCKS=true` en `.env.local`, que es el valor por defecto del ejemplo, la capa de datos devuelve datos de prueba realistas de Ayacucho, con fotos. Para usar la API real, levantá el backend, poné `USE_MOCKS=false` y reiniciá `npm run dev`.
 
-> Página de diagnóstico, solo en desarrollo: **<http://localhost:3000/dev/api>**. Muestra lo que devuelve cada función de la capa de datos, con mocks o con el backend real según la configuración.
+> Con el backend real, las páginas del front se cachean unos 5 minutos: un evento recién aprobado aparece enseguida en su ficha, pero la home y los listados que ya estaban en caché pueden tardar hasta 5 minutos en mostrarlo.
 
 ### Scripts del frontend
 
