@@ -1,0 +1,25 @@
+# Postgres de desarrollo (perfil dev). Lo levanta solo Spring Boot al arrancar la app
+# (spring-boot-docker-compose) o a mano con: docker compose up -d
+# Expone el puerto 5433 del host para no chocar con un Postgres local en el 5432.
+# Credenciales: variables de .env (ver .env.example) o el default "quehay".
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: quehay-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-quehay}
+      POSTGRES_USER: ${POSTGRES_USER:-quehay}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-quehay}
+      TZ: America/Argentina/Buenos_Aires
+    ports:
+      - "5433:5432"
+    volumes:
+      - quehay-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  quehay-postgres:

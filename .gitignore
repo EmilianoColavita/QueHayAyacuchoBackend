@@ -37,3 +37,6 @@ build/
 
 # Charlas de trabajo frontend/backend: solo locales, no se suben
 docs/*.md
+
+# Variables locales (usar .env.example como base)
+.env

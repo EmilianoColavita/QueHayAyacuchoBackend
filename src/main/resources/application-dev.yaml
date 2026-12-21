@@ -4,7 +4,7 @@ spring:
     compose:
       # Al arrancar la app (Run de IntelliJ o mvnw spring-boot:run) se levanta
       # el Postgres del docker-compose automáticamente. Requiere Docker Desktop abierto.
-      file: ../docker-compose.yml
+      file: ./docker-compose.yml
       lifecycle-management: start-only   # al parar la app, Postgres sigue corriendo
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5433/quehay}
