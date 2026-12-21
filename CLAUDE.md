@@ -14,8 +14,8 @@ Web cultural de Ayacucho (provincia de Buenos Aires, Argentina). Centraliza qué
 que-hay-ayacucho/
 ├── backend/            ← este proyecto (Spring Boot)
 ├── frontend/           (Next.js, se trabaja en otra sesión)
-├── docs/
-└── docker-compose.yml  (raíz: Postgres + backend + frontend)
+└── docs/
+(el docker-compose.yml con el Postgres de dev vive en backend/)
 ```
 
 ## Stack
@@ -133,7 +133,7 @@ com.quehay
 El usuario prefiere ir **paso a paso**: implementar UNA etapa por vez, explicar brevemente qué se hizo y cómo probarlo, y esperar confirmación antes de seguir.
 
 Etapas:
-1. Proyecto, docker-compose de la raíz con Postgres, perfiles y Flyway.
+1. Proyecto, docker-compose (en backend/) con Postgres, perfiles y Flyway.
 2. Entidades + migraciones + seed de dev.
 3. Endpoints públicos de lectura + Swagger + tests.
 4. Formulario de propuestas + subida de imágenes.

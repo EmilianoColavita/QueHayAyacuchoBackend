@@ -119,7 +119,8 @@ cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-- El perfil `dev` es el default. **Levanta solo el contenedor de Postgres** usando el `docker-compose.yml` de la raíz, que expone el puerto **5433** del host. Al frenar la app, Postgres sigue corriendo.
+- El perfil `dev` es el default. **Levanta solo el contenedor de Postgres** (17) usando el `docker-compose.yml` del repo del backend, que expone el puerto **5433** del host. Al frenar la app, Postgres sigue corriendo. También se puede levantar a mano con `docker compose up -d` desde la carpeta del backend.
+- Credenciales: por defecto `quehay` / `quehay` / base `quehay`. Para cambiarlas, copiá `.env.example` a `.env` (no se commitea); docker compose lo lee solo.
 - Flyway crea el esquema y, en `dev`, carga **datos de prueba**: unos 12 eventos entre hoy y las próximas 4 semanas, 4 lugares, 6 categorías y 3 noticias.
 - **Swagger UI:** <http://localhost:8080/swagger-ui.html> · **OpenAPI JSON:** <http://localhost:8080/v3/api-docs>
 - **Desde IntelliJ:** usá las configuraciones "Backend (dev, via Maven)" y "Tests".
@@ -138,7 +139,7 @@ Abrí <http://localhost:3000>.
 
 **No hace falta tener el backend levantado para trabajar en el frontend.** Con `USE_MOCKS=true` en `.env.local`, que es el valor por defecto del ejemplo, la capa de datos devuelve datos de prueba realistas de Ayacucho, con fotos. Para usar la API real, levantá el backend, poné `USE_MOCKS=false` y reiniciá `npm run dev`.
 
-> Página de diagnóstico, solo en desarrollo: **<http://localhost:3000/dev/api>**. Muestra lo que devuelve cada función de la capa de datos, con mocks o con el backend real según la configuración.
+> Con el backend real, las páginas del front se cachean unos 5 minutos: un evento recién aprobado aparece enseguida en su ficha, pero la home y los listados que ya estaban en caché pueden tardar hasta 5 minutos en mostrarlo.
 
 ### Scripts del frontend
 
@@ -219,7 +220,7 @@ Nunca se commitean los archivos `.env` ni `.env.local`. Solo los `.env.example`.
 | `USE_MOCKS` | `true` | `true` devuelve datos de prueba sin llamar al backend |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | | Por ahora no se usa. Será necesaria en el formulario "Publicá tu evento" (Google Places Autocomplete) |
 
-### Raíz y backend (`.env`, a partir de `.env.example`)
+### Backend (`.env` del repo del backend, a partir de `.env.example`)
 
 | Variable | Descripción |
 | --- | --- |
@@ -244,13 +245,13 @@ Nunca se commitean los archivos `.env` ni `.env.local`. Solo los `.env.example`.
 ```text
 que-hay-ayacucho/
 ├── README.md                 ← este archivo
-├── docker-compose.yml        Postgres de desarrollo (puerto 5433)
-├── .env.example              Variables de la raíz y del backend
 ├── docs/
 │   └── mockup-home.png           Mockup de referencia de la home
 │
 ├── backend/                  Spring Boot: organizado por funcionalidad, no por capa
 │   ├── CLAUDE.md                 Contexto técnico del backend
+│   ├── docker-compose.yml        Postgres 17 de desarrollo (puerto 5433)
+│   ├── .env.example              Variables del backend y de docker-compose
 │   ├── src/main/java/com/quehay/
 │   │   ├── evento/  lugar/  categoria/  noticia/  organizador/
 │   │   ├── sitemap/  auth/  propuesta/  media/
