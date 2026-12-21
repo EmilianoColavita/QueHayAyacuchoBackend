@@ -29,6 +29,8 @@ public interface NoticiaRepository extends JpaRepository<Noticia, Long> {
 			""")
 	List<SlugActualizado> findParaSitemap(EstadoPublicacion estado, OffsetDateTime ahora);
 
+	Page<Noticia> findByEstado(EstadoPublicacion estado, Pageable pageable);
+
 	Optional<Noticia> findBySlugAndEstadoAndPublicadaEnLessThanEqual(String slug, EstadoPublicacion estado,
 			OffsetDateTime ahora);
 }
