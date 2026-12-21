@@ -59,6 +59,18 @@ class AccesoAdminTests extends IntegracionTest {
 				post("/api/v1/admin/lugares").contentType(MediaType.APPLICATION_JSON).content(json),
 				put("/api/v1/admin/lugares/1").contentType(MediaType.APPLICATION_JSON).content(json),
 				delete("/api/v1/admin/lugares/1"),
+				get("/api/v1/admin/noticias"),
+				get("/api/v1/admin/noticias/1"),
+				post("/api/v1/admin/noticias").contentType(MediaType.APPLICATION_JSON).content(json),
+				put("/api/v1/admin/noticias/1").contentType(MediaType.APPLICATION_JSON).content(json),
+				patch("/api/v1/admin/noticias/1/estado").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"estado\":\"PUBLICADO\"}"),
+				delete("/api/v1/admin/noticias/1"),
+				get("/api/v1/admin/categorias"),
+				get("/api/v1/admin/categorias/1"),
+				post("/api/v1/admin/categorias").contentType(MediaType.APPLICATION_JSON).content(json),
+				put("/api/v1/admin/categorias/1").contentType(MediaType.APPLICATION_JSON).content(json),
+				delete("/api/v1/admin/categorias/1"),
 				multipart("/api/v1/admin/media"),
 				get("/api/v1/admin/no-existe"));
 	}
@@ -109,14 +121,23 @@ class AccesoAdminTests extends IntegracionTest {
 				.andExpect(status().isUnauthorized());
 	}
 
-	@Test
-	void tokenValidoSinRolAdminDa403() throws Exception {
+	@ParameterizedTest
+	@MethodSource("rutasAdmin")
+	void tokenValidoSinRolAdminDa403(RequestBuilder request) throws Exception {
 		String token = firmar(encoder, claims("EDITOR", props.emisor()).build());
 
-		mvc.perform(get("/api/v1/admin/eventos").header("Authorization", "Bearer " + token))
+		mvc.perform(conHeader(request, "Bearer " + token))
 				.andExpect(status().isForbidden())
 				.andExpect(header().string("Content-Type", containsString("application/problem+json")))
 				.andExpect(jsonPath("$.title").value("Acceso denegado"));
+	}
+
+	private static RequestBuilder conHeader(RequestBuilder request, String authorization) {
+		return servletContext -> {
+			var r = request.buildRequest(servletContext);
+			r.addHeader("Authorization", authorization);
+			return r;
+		};
 	}
 
 	@Test

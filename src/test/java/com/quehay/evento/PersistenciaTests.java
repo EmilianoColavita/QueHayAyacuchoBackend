@@ -16,7 +16,7 @@ class PersistenciaTests extends IntegracionTest {
 	void lasCategoriasBaseEstanCargadas() {
 		assertThat(categorias.findAllByOrderByNombreAsc())
 				.extracting(c -> c.getSlug())
-				.containsExactlyInAnyOrder("musica", "teatro", "ferias", "deportes", "infantil", "gastronomia");
+				.containsExactlyInAnyOrder("musica", "teatro", "ferias", "deportes", "gastronomia", "otros");
 	}
 
 	@Test

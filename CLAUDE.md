@@ -50,7 +50,7 @@ com.quehay
 
 - **Evento**: id, titulo, slug (único), descripcion, fechaInicio, fechaFin (nullable), precio (BigDecimal nullable), gratis (bool), linkEntradas, imagenUrl, estado (`PENDIENTE | PUBLICADO | RECHAZADO`), destacado (bool), destacadoHasta (nullable), origen (`ADMIN | FORMULARIO | INSTAGRAM`), origenRef (nullable), contactoEmail (no público), creadoEn, actualizadoEn. ManyToOne lugar, ManyToOne categoria, ManyToOne organizador (nullable).
 - **Lugar**: id, nombre, slug, descripcion, direccion, latitud, longitud, imagenUrl, instagram.
-- **Categoria**: id, nombre, slug, icono. Seed (todas las envs): Música, Teatro, Ferias, Deportes, Infantil, Gastronomía.
+- **Categoria**: id, nombre, slug, icono. Seed (todas las envs): Música, Teatro, Ferias, Deportes, Gastronomía, Otros (V6 creó «Otros», pasó ahí los eventos de Infantil y borró Infantil).
 - **Noticia**: id, titulo, slug, resumen, contenido, imagenUrl, publicadaEn, estado.
 - **Organizador**: id, nombre, email, telefono, instagram.
 - **Usuario**: id, email, passwordHash, rol (`ADMIN`).
@@ -85,7 +85,7 @@ com.quehay
 - `GET /eventos`: `desde`/`hasta` son días `yyyy-MM-dd` (hora de Ayacucho, ambos inclusive). Nunca devuelve eventos ya terminados (`coalesce(fechaFin, fechaInicio) >= ahora`); un evento de varios días aparece mientras dure. `destacado=true` **filtra** solo destacados vigentes (`destacado && (destacadoHasta null o futuro)`), `false` solo no destacados. `q` busca en título y descripción ignorando tildes y mayúsculas. `page` base 0, `size` 1–100 (default 20).
 - `lugar` y `organizador` del evento pueden ser `null`. `EventoDetalle.lugar` incluye además `googleMapsUrl`.
 - `GET /lugares` → `LugarResumen[]` `{ id, slug, nombre, direccion, latitud, longitud, imagenUrl, googleMapsUrl }`, solo lugares con al menos un evento PUBLICADO, por nombre. `GET /lugares/{slug}` → `LugarResumen` + `{ descripcion, instagram, proximosEventos: EventoResumen[] (máx. 20) }`.
-- `GET /categorias` → `{ id, slug, nombre, icono }[]` en orden del seed. `icono` = nombre de ícono de lucide.
+- `GET /categorias` → `{ id, slug, nombre, icono }[]` en orden del seed (por id). `icono` = nombre de ícono de lucide.
 - `GET /noticias` (default size 10) → Página de `{ id, slug, titulo, resumen, imagenUrl, publicadaEn }`, solo PUBLICADO con `publicadaEn <= ahora`, más nuevas primero. Detalle agrega `contenido`.
 - Errores de validación: ProblemDetail con propiedad extra `errores: { campo: mensaje }`.
 - Lugares desde Google Maps: `lugar.google_place_id` (único) + `google_maps_url`. La propuesta (etapa 4) recibirá los datos del Place elegido en el front; se reutiliza el lugar si ya existe ese place id.
@@ -117,7 +117,8 @@ com.quehay
 - `EventoAdminRequest`: `titulo`, `fechaInicio`, `categoria` (slug) obligatorios; `lugarId` (lugar existente; null = a confirmar), `organizador: { nombre, instagram }` (se reutiliza con `OrganizadorService.obtenerOCrear` usando `contactoEmail`), `horaAConfirmar` (RN-QH-004 vía `RangoFechas`), `precio` descartado si `gratis`. `imagenUrl` tiene que ser de `MEDIA_PUBLIC_URL` (subida con `POST /admin/media`). Admite eventos pasados.
 - **Lugares** (`LugarAdminController`): `GET /admin/lugares` → `LugarAdmin[]` (todos, por nombre), `GET/PUT/DELETE /admin/lugares/{id}`, `POST`. Slug fijo al editar; Instagram normalizado; `googlePlaceId` repetido → 409; borrar un lugar con eventos (cualquier estado) → 409.
 - **Media**: `POST /admin/media` (multipart `imagen`) → 201 `{ url }`, misma validación que las propuestas, carpeta `admin/`.
-- Pendiente para otra tarjeta: CRUD de `/admin/noticias` y `/admin/categorias`.
+- **Noticias** (`NoticiaAdminController`, tarjeta #26): `GET /admin/noticias?estado=&page=&size=` → Página de `NoticiaAdmin` (todos los campos + `estado`, `visible` = hoy aparece en la API pública, `actualizadoEn`; las últimas cargadas primero), `GET/PUT/DELETE /{id}`, `POST` (201, nace PUBLICADO salvo que mande `estado`), `PATCH /{id}/estado` `{ estado }`. Slug fijo al editar; en el `PUT`, `estado` y `publicadaEn` null = no cambian. Si queda PUBLICADA sin `publicadaEn` se le pone ahora; con fecha futura queda programada. `imagenUrl` tiene que ser de `MEDIA_PUBLIC_URL`.
+- **Categorías** (`CategoriaAdminController`, tarjeta #26): `GET /admin/categorias` → `CategoriaAdmin[]` `{ id, slug, nombre, icono, cantidadEventos }` en el orden público (por id; las nuevas van al final), `GET/PUT/DELETE /{id}`, `POST` `{ nombre, icono }` (201). `icono` = nombre de lucide en kebab-case (opcional; el front muestra `sparkles` si no lo conoce). Slug fijo al editar; nombre repetido (ignorando tildes y mayúsculas) → 409; borrar una categoría con eventos (cualquier estado) → 409.
 
 ## Convenciones
 
