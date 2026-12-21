@@ -101,7 +101,7 @@ class EventoControllerTests extends IntegracionTest {
 
 	@Test
 	void filtraPorCategoriaGratisYDestacado() throws Exception {
-		var gratis = publicado("Taller gratis", dia(1, 18), "infantil", null);
+		var gratis = publicado("Taller gratis", dia(1, 18), "otros", null);
 		gratis.setGratis(true);
 		gratis.setPrecio(null);
 		var destacado = publicado("Show destacado", dia(2, 21), "musica", null);
@@ -110,7 +110,7 @@ class EventoControllerTests extends IntegracionTest {
 		vencido.setDestacado(true);
 		vencido.setDestacadoHasta(ahora().minusDays(1));
 
-		mvc.perform(get("/api/v1/eventos").param("categoria", "infantil"))
+		mvc.perform(get("/api/v1/eventos").param("categoria", "otros"))
 				.andExpect(jsonPath("$.content[*].titulo", contains("Taller gratis")));
 		mvc.perform(get("/api/v1/eventos").param("gratis", "true"))
 				.andExpect(jsonPath("$.content[*].titulo", contains("Taller gratis")));

@@ -16,9 +16,11 @@ class CategoriaControllerTests extends IntegracionTest {
 		mvc.perform(get("/api/v1/categorias"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[*].slug",
-						contains("musica", "teatro", "ferias", "deportes", "infantil", "gastronomia")))
+						contains("musica", "teatro", "ferias", "deportes", "gastronomia", "otros")))
 				.andExpect(jsonPath("$[0].nombre").value("Música"))
 				.andExpect(jsonPath("$[0].icono").value("music"))
-				.andExpect(jsonPath("$[0].id").isNumber());
+				.andExpect(jsonPath("$[0].id").isNumber())
+				.andExpect(jsonPath("$[5].nombre").value("Otros"))
+				.andExpect(jsonPath("$[5].icono").value("sparkles"));
 	}
 }
