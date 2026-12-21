@@ -286,12 +286,12 @@ La **fuente de verdad** es la documentación OpenAPI del backend: **Swagger UI**
 | GET | `/eventos?desde=&hasta=&categoria=&gratis=&destacado=&q=&page=&size=` | Página de `EventoResumen` (solo los que no terminaron) |
 | GET | `/eventos/{slug}` | `EventoDetalle` (un evento pasado también responde 200) |
 | GET | `/lugares` · `/lugares/{slug}` | Lugares con `cantidadProximosEventos` · detalle con los próximos eventos |
-| GET | `/categorias` | Música, Teatro, Ferias, Deportes, Infantil, Gastronomía |
+| GET | `/categorias` | Música, Teatro, Ferias, Deportes, Gastronomía, Otros (más las que agregue el admin) |
 | GET | `/noticias?page=&size=` · `/noticias/{slug}` | Noticias |
 | GET | `/sitemap` | Slugs indexables con `actualizadoEn` |
 | POST | `/eventos/propuestas` | Propuesta pública (multipart: `datos` JSON + `imagen` opcional). Queda `PENDIENTE` |
 | POST | `/auth/login` | `{ token }` (JWT del admin, vence a las 8 h) |
-| GET · POST · PUT · PATCH · DELETE | `/admin/eventos`, `/admin/lugares`, `POST /admin/media` | Panel de administración y moderación. Exigen `Authorization: Bearer <token>` |
+| GET · POST · PUT · PATCH · DELETE | `/admin/eventos`, `/admin/lugares`, `/admin/noticias`, `/admin/categorias`, `POST /admin/media` | Panel de administración y moderación. Exigen `Authorization: Bearer <token>` |
 
 Reglas importantes:
 
@@ -379,7 +379,7 @@ Reglas importantes:
 - [x] 2. Entidades, migraciones y datos de prueba
 - [x] 3. Endpoints públicos de lectura, Swagger y tests (más los ajustes V4 pedidos por el front)
 - [x] 4. Propuestas públicas y subida de imágenes
-- [x] 5. Auth JWT, endpoints de admin (eventos, lugares, media) y moderación
+- [x] 5. Auth JWT, endpoints de admin (eventos, lugares, noticias, categorías, media) y moderación
 - [ ] 6. Dockerfile de producción
 
 **Después del MVP:** eventos destacados pagos, resumen semanal por WhatsApp e ingesta desde Instagram.
