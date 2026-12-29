@@ -41,6 +41,7 @@ com.quehay
 ├── noticia/
 ├── organizador/
 ├── moderacion/    (la cola y aprobar/rechazar viven en evento/EventoAdmin*: GET ?estado=PENDIENTE y PATCH /estado)
+├── publicidad/    comercios con abono, anuncios, pagos, clics diarios y precios (ingresos)
 ├── media/         subida de imágenes detrás de StorageService (impl. inicial: disco local / volumen Docker; después S3/R2)
 ├── auth/
 └── common/        errores globales con ProblemDetail, paginación, CORS, slugs, etc.
@@ -54,6 +55,8 @@ com.quehay
 - **Noticia**: id, titulo, slug, resumen, contenido, imagenUrl, publicadaEn, estado.
 - **Organizador**: id, nombre, email, telefono, instagram.
 - **Usuario**: id, email, passwordHash, rol (`ADMIN`).
+- **Comercio** (V7): id, nombre, rubro, texto (≤ 60), destinoTipo (`WHATSAPP | INSTAGRAM | WEB`), destinoUrl (no público), espacio (`DESTACADO_ARRIBA | ENTRE_EVENTOS | VIDRIERA`), ManyToMany categorias (`comercio_categoria`; vacío = general), logoUrl, imagenUrl, abonoMensual (pesos enteros), vigenteDesde, vigenteHasta (`date`, inclusive, null = sin cobrar), bonificado, activo, notas, creadoEn, actualizadoEn.
+- **Pago**: id, comercio, monto, fecha, periodoHasta. **ClicDiario**: PK (comercio, fecha), clics. **PreciosPublicidad**: fila única (id = 1) con destacadoArriba, entreEventos, vidriera, eventoDestacado, primerMesBonificado, cupoDestacadosPorDia (V7: 45000, 25000, 12000, 6000, true, 2).
 
 ## Contrato de API — base `/api/v1`
 
@@ -119,6 +122,18 @@ com.quehay
 - **Media**: `POST /admin/media` (multipart `imagen`) → 201 `{ url }`, misma validación que las propuestas, carpeta `admin/`.
 - **Noticias** (`NoticiaAdminController`, tarjeta #26): `GET /admin/noticias?estado=&page=&size=` → Página de `NoticiaAdmin` (todos los campos + `estado`, `visible` = hoy aparece en la API pública, `actualizadoEn`; las últimas cargadas primero), `GET/PUT/DELETE /{id}`, `POST` (201, nace PUBLICADO salvo que mande `estado`), `PATCH /{id}/estado` `{ estado }`. Slug fijo al editar; en el `PUT`, `estado` y `publicadaEn` null = no cambian. Si queda PUBLICADA sin `publicadaEn` se le pone ahora; con fecha futura queda programada. `imagenUrl` tiene que ser de `MEDIA_PUBLIC_URL`.
 - **Categorías** (`CategoriaAdminController`, tarjeta #26): `GET /admin/categorias` → `CategoriaAdmin[]` `{ id, slug, nombre, icono, cantidadEventos }` en el orden público (por id; las nuevas van al final), `GET/PUT/DELETE /{id}`, `POST` `{ nombre, icono }` (201). `icono` = nombre de lucide en kebab-case (opcional; el front muestra `sparkles` si no lo conoce). Slug fijo al editar; nombre repetido (ignorando tildes y mayúsculas) → 409; borrar una categoría con eventos (cualquier estado) → 409.
+
+### Ingresos: publicidad de comercios (ya implementado, paquete `publicidad`)
+- Montos en **pesos enteros**. Vigencia por días (`yyyy-MM-dd`, hora de Ayacucho, ambos inclusive). Un anuncio es **vigente** si `activo` y `vigenteDesde <= hoy <= vigenteHasta` (bonificado o no).
+- `GET /anuncios?espacio=<Espacio>&categoria=<slug opcional>` → `Anuncio[]` `{ id, comercio, rubro, texto, espacio, logoUrl, imagenUrl }` (nunca destino ni montos). Sin `categoria`: todos los vigentes del espacio. Con `categoria`: primero los que apuntan a esa categoría, después los generales (los que apuntan solo a otras no salen; un slug inexistente = solo generales). Orden dentro de cada grupo: `vigenteDesde` asc, id. `DESTACADO_ARRIBA` devuelve como mucho 1. `espacio` es obligatorio (400 si falta o es inválido).
+- `POST /anuncios/{id}/clic` → 200 `{ destinoUrl }` y suma 1 a `clic_diario` (upsert atómico `ON CONFLICT DO UPDATE`) del día de hoy; 404 si no existe o no está vigente.
+- `GET /publicidad/precios` → `{ destacadoArriba, entreEventos, vidriera, eventoDestacado, primerMesBonificado, cupoDestacadosPorDia }`.
+- **Admin** (`ComercioAdminController`): `GET /admin/comercios?espacio=` → `ComercioAdmin[]` por nombre (todos los campos del contrato + `vigente`, `diasRestantes` (0 = vence hoy, negativo = vencido, null sin vigencia), `creadoEn`, `actualizadoEn`; `categorias` = slugs). `GET/PUT/DELETE /{id}`, `POST` (201). `ComercioAdminRequest`: `nombre`, `rubro`, `texto` (≤ 60), `destinoTipo`, `destinoUrl`, `espacio` obligatorios; `categorias` (slugs, 400 si no existe), `logoUrl`/`imagenUrl` (de `MEDIA_PUBLIC_URL`), `abonoMensual` (null = precio de lista del espacio), `vigenteDesde` (null = hoy), `vigenteHasta`, `bonificado` (null = false), `activo` (null = true), `notas`. Al crear bonificado sin `vigenteHasta` se le da un mes (`desde + 1 mes - 1 día`); sin bonificar y sin `vigenteHasta` no se muestra hasta el primer pago. El `PUT` reemplaza todo (incluida la vigencia). `destinoUrl` acepta http(s); con WHATSAPP también un número (→ `https://wa.me/<dígitos>`), con INSTAGRAM un usuario (→ `https://www.instagram.com/<usuario>/`). `DELETE` borra también pagos y clics (para pausar: `activo = false`).
+- `GET /admin/comercios/{id}/pagos` → `{ id, monto, fecha, periodoHasta }[]` (los últimos primero). `POST` (201, cuerpo opcional `{ monto, fecha }`, defaults abono mensual y hoy) = botón "Cobrado": si sigue vigente (o no empezó) `vigenteHasta + 1 mes`; si venció o nunca se cobró, un mes desde hoy (o desde `vigenteDesde` si es futuro). Deja `bonificado = false`. `periodoHasta` = la nueva `vigenteHasta`.
+- `GET /admin/comercios/{id}/clics?desde=&hasta=` → `{ desde, hasta, total, dias: [{ fecha, clics }] }` (un elemento por día, 0 si no hubo; default últimos 30 días hasta hoy; máx. 366 días).
+- `GET /admin/cobros/proximos?dias=7` (0–365) → `ComercioAdmin[]` activos con `vigenteHasta <= hoy + dias`, **incluidos los ya vencidos**, por `vigenteHasta` asc.
+- `GET/PUT /admin/publicidad/precios` (mismos campos que el público, todos obligatorios, ≥ 0). Cambiar precios no toca el abono de los comercios ya cargados.
+- **Cupo de destacados**: `PATCH /admin/eventos/{id}/destacado` con `destacado: true` responde 409 (`errores.destacado`) si algún día del evento ya tiene `cupoDestacadosPorDia` **otros** eventos con destacado vigente (no RECHAZADOS). Los días siguen la regla de la agenda (hasta 24 h = día de `fechaInicio`; más de 24 h = todos sus días). Desmarcar nunca falla. La fila de precios se bloquea (`SELECT … FOR UPDATE`) para serializar dos PATCH simultáneos.
 
 ## Convenciones
 

@@ -255,6 +255,7 @@ que-hay-ayacucho/
 │   ├── src/main/java/com/quehay/
 │   │   ├── evento/  lugar/  categoria/  noticia/  organizador/
 │   │   ├── sitemap/  auth/  propuesta/  media/
+│   │   ├── publicidad/           Comercios, anuncios, pagos, clics y precios
 │   │   └── common/               Errores (ProblemDetail), paginación, CORS, slugs
 │   └── src/main/resources/db/
 │       ├── migration/            Migraciones Flyway V1, V2, … (todas las envs)
@@ -292,7 +293,11 @@ La **fuente de verdad** es la documentación OpenAPI del backend: **Swagger UI**
 | GET | `/sitemap` | Slugs indexables con `actualizadoEn` |
 | POST | `/eventos/propuestas` | Propuesta pública (multipart: `datos` JSON + `imagen` opcional). Queda `PENDIENTE` |
 | POST | `/auth/login` | `{ token }` (JWT del admin, vence a las 8 h) |
+| GET | `/anuncios?espacio=&categoria=` | Anuncios vigentes de comercios (`DESTACADO_ARRIBA`, `ENTRE_EVENTOS`, `VIDRIERA`), sin destino ni montos |
+| POST | `/anuncios/{id}/clic` | `{ destinoUrl }` y suma un clic (el front redirige desde `/a/[id]`) |
+| GET | `/publicidad/precios` | Precios de los espacios y del evento destacado, cupo de destacados por día |
 | GET · POST · PUT · PATCH · DELETE | `/admin/eventos`, `/admin/lugares`, `/admin/noticias`, `/admin/categorias`, `POST /admin/media` | Panel de administración y moderación. Exigen `Authorization: Bearer <token>` |
+| GET · POST · PUT · DELETE | `/admin/comercios` (+ `/{id}/pagos`, `/{id}/clics`), `/admin/cobros/proximos`, `/admin/publicidad/precios` | Publicidad: comercios, cobros ("Cobrado" extiende un mes), clics y precios |
 
 Reglas importantes:
 
@@ -383,7 +388,9 @@ Reglas importantes:
 - [x] 5. Auth JWT, endpoints de admin (eventos, lugares, noticias, categorías, media) y moderación
 - [ ] 6. Dockerfile de producción
 
-**Después del MVP:** eventos destacados pagos, resumen semanal por WhatsApp e ingesta desde Instagram.
+- [x] Ingresos: publicidad de comercios (anuncios, cobros, clics, precios) y cupo de eventos destacados por día
+
+**Después del MVP:** cobro online del destacado, resumen semanal por WhatsApp e ingesta desde Instagram.
 
 ---
 
