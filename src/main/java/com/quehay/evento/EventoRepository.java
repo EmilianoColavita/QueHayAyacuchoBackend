@@ -41,6 +41,21 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
 	@EntityGraph(attributePaths = { "categoria", "lugar", "organizador" })
 	Optional<Evento> findConRelacionesById(Long id);
 
+	/**
+	 * Otros eventos con destacado vigente (sin vencimiento o con vencimiento futuro), salvo los del estado
+	 * excluido, que todavía no terminaron al empezar el día indicado. Para el cupo de destacados por día.
+	 */
+	@Query("""
+			select e from Evento e
+			where e.id <> :id
+			  and e.destacado = true
+			  and (e.destacadoHasta is null or e.destacadoHasta > :ahora)
+			  and e.estado <> :excluido
+			  and coalesce(e.fechaFin, e.fechaInicio) >= :desde
+			""")
+	List<Evento> findDestacadosVigentesDesde(Long id, EstadoPublicacion excluido, OffsetDateTime ahora,
+			OffsetDateTime desde);
+
 	boolean existsByLugarId(Long lugarId);
 
 	long countByCategoriaId(Long categoriaId);

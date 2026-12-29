@@ -56,6 +56,7 @@ public class EventoAdminService {
 	private final LugarRepository lugares;
 	private final OrganizadorService organizadorService;
 	private final MediaProperties media;
+	private final CupoDestacados cupoDestacados;
 	private final Clock clock;
 
 	public PaginaResponse<EventoAdmin> listar(EstadoPublicacion estado, int page, int size) {
@@ -108,6 +109,7 @@ public class EventoAdminService {
 		return EventoMapper.aAdmin(eventos.saveAndFlush(evento), OffsetDateTime.now(clock));
 	}
 
+	/** Marca o desmarca el destacado. Al marcar se respeta el cupo de destacados por día (409 si está lleno). */
 	@Transactional
 	public EventoAdmin cambiarDestacado(Long id, CambioDestacado cambio) {
 		Evento evento = buscar(id);
@@ -115,6 +117,9 @@ public class EventoAdminService {
 		boolean destacado = cambio.destacado();
 		if (destacado && cambio.destacadoHasta() != null && !cambio.destacadoHasta().isAfter(ahora)) {
 			throw new DatosInvalidosException("destacadoHasta", "La fecha de fin del destacado tiene que ser futura");
+		}
+		if (destacado) {
+			cupoDestacados.verificar(evento, ahora);
 		}
 		evento.setDestacado(destacado);
 		evento.setDestacadoHasta(destacado ? cambio.destacadoHasta() : null);
