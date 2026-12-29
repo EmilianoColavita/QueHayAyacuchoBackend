@@ -3,7 +3,7 @@
 -- Las fechas son relativas al momento en que corre. Para "refrescarlas":
 --   docker compose down -v && docker compose up -d    (borra la base de dev)
 
-TRUNCATE evento, noticia, lugar, organizador RESTART IDENTITY CASCADE;
+TRUNCATE evento, noticia, lugar, organizador, comercio RESTART IDENTITY CASCADE;
 
 -- Medianoche de hoy en hora de Ayacucho
 CREATE TEMP TABLE _hoy ON COMMIT DROP AS
@@ -125,3 +125,44 @@ SET hora_a_confirmar = TRUE,
     fecha_inicio = (SELECT h FROM _hoy) + interval '22 days',
     fecha_fin    = (SELECT h FROM _hoy) + interval '22 days 23 hours 59 minutes'
 WHERE slug = 'torneo-de-futbol-infantil';
+
+-- Publicidad: comercios con abono (los precios los crea V7 en todas las envs)
+CREATE TEMP TABLE _hoy_dia ON COMMIT DROP AS
+SELECT (now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date AS d;
+
+INSERT INTO comercio (nombre, rubro, texto, destino_tipo, destino_url, espacio, abono_mensual,
+                      vigente_desde, vigente_hasta, bonificado, activo, notas)
+SELECT c.nombre, c.rubro, c.texto, c.tipo, c.url, c.espacio, c.abono,
+       (SELECT d FROM _hoy_dia) + c.desde, (SELECT d FROM _hoy_dia) + c.hasta, c.bonificado, c.activo, c.notas
+FROM (VALUES
+    ('Panadería La Espiga', 'Panadería', 'Tortitas negras recién hechas todos los días',
+     'WHATSAPP', 'https://wa.me/5492296000001', 'DESTACADO_ARRIBA', 45000, -20, 10, FALSE, TRUE, 'Paga por transferencia'),
+    ('Pizzería Don Tito', 'Gastronomía', 'Pizza a la piedra para después del show',
+     'INSTAGRAM', 'https://www.instagram.com/pizzeriadontito/', 'ENTRE_EVENTOS', 25000, -10, 3, FALSE, TRUE, NULL),
+    ('Disquería El Surco', 'Música', 'Vinilos, cuerdas y accesorios',
+     'WEB', 'https://example.com/elsurco', 'ENTRE_EVENTOS', 25000, -2, 27, TRUE, TRUE, 'Primer mes bonificado'),
+    ('Ferretería Central', 'Ferretería', 'Todo para tu casa, en el centro',
+     'WHATSAPP', 'https://wa.me/5492296000004', 'VIDRIERA', 12000, -40, -5, FALSE, TRUE, 'Venció: avisar'),
+    ('Heladería Polo Norte', 'Heladería', 'Helado artesanal frente a la plaza',
+     'INSTAGRAM', 'https://www.instagram.com/heladeriapolonorte/', 'VIDRIERA', 12000, -15, 15, FALSE, TRUE, NULL)
+) AS c(nombre, rubro, texto, tipo, url, espacio, abono, desde, hasta, bonificado, activo, notas);
+
+-- La disquería apunta a Música; el resto son anuncios generales
+INSERT INTO comercio_categoria (comercio_id, categoria_id)
+SELECT (SELECT id FROM comercio WHERE nombre = 'Disquería El Surco'), (SELECT id FROM categoria WHERE slug = 'musica');
+
+INSERT INTO pago (comercio_id, monto, fecha, periodo_hasta)
+SELECT (SELECT id FROM comercio WHERE nombre = p.comercio), p.monto, (SELECT d FROM _hoy_dia) + p.fecha,
+       (SELECT d FROM _hoy_dia) + p.hasta
+FROM (VALUES
+    ('Panadería La Espiga', 45000, -20, 10),
+    ('Pizzería Don Tito', 25000, -10, 3),
+    ('Ferretería Central', 12000, -40, -5),
+    ('Heladería Polo Norte', 12000, -15, 15)
+) AS p(comercio, monto, fecha, hasta);
+
+-- Clics de las últimas dos semanas
+INSERT INTO clic_diario (comercio_id, fecha, clics)
+SELECT c.id, (SELECT d FROM _hoy_dia) - g.n, (c.id * 7 + g.n * 3) % 11
+FROM comercio c CROSS JOIN generate_series(0, 13) AS g(n)
+WHERE c.vigente_desde <= (SELECT d FROM _hoy_dia) - g.n;
