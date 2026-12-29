@@ -15,7 +15,7 @@ final class ComerciosDePrueba {
 		return LocalDate.now(Fechas.ZONA);
 	}
 
-	/** Comercio activo vigente desde hace 5 días hasta dentro de `diasHasta` días (negativo = vencido). */
+	/** Comercio activo vigente desde hace 5 días (o antes, si ya venció) hasta dentro de `diasHasta` días (negativo = vencido). */
 	static Comercio comercio(ComercioRepository repo, CategoriaRepository categorias, String nombre, Espacio espacio,
 			int diasHasta, String... categoriaSlugs) {
 		Comercio c = new Comercio(nombre, espacio);
@@ -24,7 +24,7 @@ final class ComerciosDePrueba {
 		c.setDestinoTipo(DestinoTipo.WEB);
 		c.setDestinoUrl("https://example.com/" + nombre.toLowerCase().replace(' ', '-'));
 		c.setAbonoMensual(25000);
-		c.setVigenteDesde(hoy().minusDays(5));
+		c.setVigenteDesde(hoy().minusDays(Math.max(5, 5 - diasHasta)));
 		c.setVigenteHasta(hoy().plusDays(diasHasta));
 		for (String slug : categoriaSlugs) {
 			c.getCategorias().add(categorias.findBySlug(slug).orElseThrow());
