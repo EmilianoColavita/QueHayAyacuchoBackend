@@ -271,6 +271,65 @@ class EventoAdminControllerTests extends IntegracionTest {
 	}
 
 	@Test
+	void destacarRespetaElCupoPorDia() throws Exception {
+		Evento pena = publicado("Peña", dia(4, 21), "musica", null);
+		pena.setFechaFin(dia(5, 1)); // 21 a 01: es solo del día 4
+		destacado(publicado("Recital", dia(4, 10), "musica", null));
+		destacado(publicado("Obra", dia(4, 18), "teatro", null));
+		Evento rechazado = destacado(evento("Rechazado", dia(5, 18), "teatro", null, EstadoPublicacion.RECHAZADO));
+		Evento vencido = destacado(publicado("Vencido", dia(5, 12), "teatro", null));
+		vencido.setDestacadoHasta(ahora().minusHours(1));
+
+		marcarDestacado(pena)
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.errores.destacado").value(
+						"Ya hay 2 eventos destacados el %s (cupo por día: 2)".formatted(
+								dia(4, 0).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")))));
+		assertThat(eventos.findById(pena.getId()).orElseThrow().isDestacado()).isFalse();
+
+		// el día 5 tiene un rechazado y uno vencido: no cuentan
+		marcarDestacado(publicado("Feria", dia(5, 9), "ferias", null)).andExpect(status().isOk());
+		marcarDestacado(publicado("Otra feria", dia(5, 15), "ferias", null)).andExpect(status().isOk());
+		marcarDestacado(publicado("Tercera feria", dia(5, 20), "ferias", null)).andExpect(status().isConflict());
+
+		// desmarcar o volver a marcar uno que ya cuenta en el cupo siempre se puede
+		mvc.perform(conToken(patch(URL + "/" + rechazado.getId() + "/destacado")).contentType(MediaType.APPLICATION_JSON)
+						.content("{\"destacado\": false}"))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	void unEventoDeVariosDiasOcupaElCupoDeTodosSusDias() throws Exception {
+		Evento festival = publicado("Festival", dia(6, 10), "musica", null);
+		festival.setFechaFin(dia(8, 22));
+		marcarDestacado(festival).andExpect(status().isOk());
+		destacado(publicado("Show", dia(7, 21), "musica", null));
+
+		marcarDestacado(publicado("Obra", dia(7, 20), "teatro", null)).andExpect(status().isConflict());
+		marcarDestacado(publicado("Otra obra", dia(9, 20), "teatro", null)).andExpect(status().isOk());
+
+		// con más cupo entra
+		mvc.perform(conToken(put("/api/v1/admin/publicidad/precios")).contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "destacadoArriba": 45000, "entreEventos": 25000, "vidriera": 12000,
+								  "eventoDestacado": 6000, "primerMesBonificado": true, "cupoDestacadosPorDia": 3 }
+								"""))
+				.andExpect(status().isOk());
+		marcarDestacado(publicado("Obra 2", dia(7, 20), "teatro", null)).andExpect(status().isOk());
+	}
+
+	private Evento destacado(Evento e) {
+		e.setDestacado(true);
+		return e;
+	}
+
+	private ResultActions marcarDestacado(Evento e) throws Exception {
+		return mvc.perform(conToken(patch(URL + "/" + e.getId() + "/destacado"))
+				.contentType(MediaType.APPLICATION_JSON).content("{\"destacado\": true}"));
+	}
+
+	@Test
 	void borrar() throws Exception {
 		Evento e = publicado("Para borrar", dia(3, 21), "musica", null);
 
