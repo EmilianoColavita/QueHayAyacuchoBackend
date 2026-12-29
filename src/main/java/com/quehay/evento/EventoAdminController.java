@@ -92,7 +92,8 @@ public class EventoAdminController {
 
 	@PatchMapping("/{id}/destacado")
 	@Operation(summary = "Marca o desmarca un evento como destacado",
-			description = "`destacadoHasta` opcional (futuro); null = sin vencimiento.")
+			description = "`destacadoHasta` opcional (futuro); null = sin vencimiento. Al marcar, 409 si algún día del "
+					+ "evento ya tiene `cupoDestacadosPorDia` eventos destacados (ver /publicidad/precios).")
 	public EventoAdmin cambiarDestacado(@PathVariable Long id, @RequestBody @Valid CambioDestacado cambio) {
 		return service.cambiarDestacado(id, cambio);
 	}

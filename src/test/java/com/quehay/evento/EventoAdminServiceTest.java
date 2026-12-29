@@ -50,6 +50,7 @@ class EventoAdminServiceTest {
 		service = new EventoAdminService(eventos, categorias, mock(LugarRepository.class),
 				new OrganizadorService(organizadores),
 				new MediaProperties(Path.of("x"), "https://api.example.com/media", DataSize.ofMegabytes(5)),
+				mock(CupoDestacados.class),
 				Clock.fixed(AHORA, Fechas.ZONA));
 
 		when(categorias.findBySlug("musica")).thenReturn(Optional.of(musica));
